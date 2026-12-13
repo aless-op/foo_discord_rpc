@@ -1,0 +1,34 @@
+#include <SDK/foobar2000.h>
+
+namespace {
+
+class discord_playback : public play_callback_static {
+public:
+    unsigned get_flags() override {
+        return flag_on_playback_new_track;
+    }
+
+    void on_playback_new_track(metadb_handle_ptr p_track) override {
+        titleformat_object::ptr script;
+        titleformat_compiler::get()->compile_safe(script, "%artist% - %title%");
+
+        pfc::string8 text;
+        p_track->format_title(nullptr, text, script, nullptr);
+
+        FB2K_console_print("Now playing: ", text);
+    }
+
+    void on_playback_starting(play_control::t_track_command, bool) override {}
+    void on_playback_stop(play_control::t_stop_reason) override {}
+    void on_playback_seek(double) override {}
+    void on_playback_pause(bool) override {}
+    void on_playback_edited(metadb_handle_ptr) override {}
+    void on_playback_dynamic_info(const file_info&) override {}
+    void on_playback_dynamic_info_track(const file_info&) override {}
+    void on_playback_time(double) override {}
+    void on_volume_change(float) override {}
+};
+
+FB2K_SERVICE_FACTORY(discord_playback);
+
+}

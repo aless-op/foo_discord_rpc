@@ -17,6 +17,7 @@ endif()
 add_library(foo_discord_rpc SHARED
     src/main.cpp
     src/initquit.cpp
+    src/playback.cpp
 )
 
 target_include_directories(foo_discord_rpc PRIVATE
