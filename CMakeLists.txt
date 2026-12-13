@@ -27,6 +27,7 @@ target_include_directories(foo_discord_rpc PRIVATE
     "${FOOBAR_SDK_PATH}/foobar2000"
     "${WTL_PATH}/Include"
     "${DISCORD_SDK_PATH}/include"
+    "${CMAKE_SOURCE_DIR}/include"
 )
 
 target_link_libraries(foo_discord_rpc PRIVATE
