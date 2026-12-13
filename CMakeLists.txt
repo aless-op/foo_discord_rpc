@@ -7,8 +7,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(FOOBAR_SDK_PATH "" CACHE PATH "Path to foobar2000 SDK")
-set(WTL_PATH "" CACHE PATH "Path to WTL")
+set(FOOBAR_SDK_PATH "${CMAKE_SOURCE_DIR}/external/foobar2000_sdk" CACHE PATH "Path to foobar2000 SDK")
+set(WTL_PATH "${CMAKE_SOURCE_DIR}/external/WTL" CACHE PATH "Path to WTL")
+set(DISCORD_SDK_PATH "${CMAKE_SOURCE_DIR}/external/discord_social_sdk" CACHE PATH "Path to Discord Social SDK")
 
 if(NOT FOOBAR_SDK_PATH)
     message(FATAL_ERROR "Set FOOBAR_SDK_PATH when configuring CMake")
@@ -18,12 +19,14 @@ add_library(foo_discord_rpc SHARED
     src/main.cpp
     src/initquit.cpp
     src/playback.cpp
+    src/discord.cpp
 )
 
 target_include_directories(foo_discord_rpc PRIVATE
     "${FOOBAR_SDK_PATH}"
     "${FOOBAR_SDK_PATH}/foobar2000"
     "${WTL_PATH}/Include"
+    "${DISCORD_SDK_PATH}/include"
 )
 
 target_link_libraries(foo_discord_rpc PRIVATE
@@ -31,6 +34,7 @@ target_link_libraries(foo_discord_rpc PRIVATE
     "${FOOBAR_SDK_PATH}/foobar2000/SDK/x64/Release/foobar2000_SDK.lib"
     "${FOOBAR_SDK_PATH}/foobar2000/foobar2000_component_client/x64/Release/foobar2000_component_client.lib"
     "${FOOBAR_SDK_PATH}/foobar2000/shared/shared-x64.lib"
+    "${DISCORD_SDK_PATH}/lib/release/discord_partner_sdk.lib"
 )
 
 target_compile_definitions(foo_discord_rpc PRIVATE
