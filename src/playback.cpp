@@ -2,6 +2,16 @@
 
 namespace {
 
+pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
+        titleformat_object::ptr script;
+        titleformat_compiler::get()->compile_safe(script, pattern);
+
+        pfc::string8 text;
+        track->format_title(nullptr, text, script, nullptr);
+
+        return text;
+}
+
 class discord_playback : public play_callback_static {
 public:
     unsigned get_flags() override {
@@ -9,13 +19,10 @@ public:
     }
 
     void on_playback_new_track(metadb_handle_ptr p_track) override {
-        titleformat_object::ptr script;
-        titleformat_compiler::get()->compile_safe(script, "%artist% - %title%");
-
-        pfc::string8 text;
-        p_track->format_title(nullptr, text, script, nullptr);
-
-        FB2K_console_print("Now playing: ", text);
+        pfc::string8 title = format_track(p_track, "%title%");
+        pfc::string8 artist = format_track(p_track, "%artist%");
+        FB2K_console_print(title);
+        FB2K_console_print(artist);
     }
 
     void on_playback_starting(play_control::t_track_command, bool) override {}
