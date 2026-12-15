@@ -1,11 +1,12 @@
 #define DISCORDPP_IMPLEMENTATION
 #include "discordpp.h"
+#include "discord_rpc.h"
 #include <SDK/foobar2000.h>
 #include <memory>
-#include "discord_rpc.h"
 #include <string>
 #include <format>
 #include <cctype>
+#include <chrono>
 
 namespace {
     constexpr uint64_t application_id = 1579917545056632845;
@@ -43,10 +44,12 @@ void discord_stop() {
     KillTimer(nullptr, timer_id);
 }
 
-void discord_update(const char* title, const char* artist, const char* album) {
+void discord_update(const char* title, const char* artist, const char* album, double length) {
     std::string artist_url = "https://www.last.fm/music/" + url_encode(artist);
     std::string track_url = artist_url + "/_/" + url_encode(title);
     std::string album_url = artist_url + "/" + url_encode(album);
+
+    auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Listening);
@@ -62,6 +65,14 @@ void discord_update(const char* title, const char* artist, const char* album) {
     assets.SetLargeText(album);
     assets.SetLargeUrl(album_url);
     activity.SetAssets(assets);
+
+    if (length > 0) {
+        discordpp::ActivityTimestamps timestamps;
+        timestamps.SetStart(now);
+        timestamps.SetEnd(now + static_cast<uint64_t>(length * 1000));
+        activity.SetTimestamps(timestamps);
+    }
+
     client->UpdateRichPresence(activity, [](discordpp::ClientResult result) {
         if (result.Successful()) {
             FB2K_console_print("Discord RPC started");
