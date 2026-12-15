@@ -44,7 +44,7 @@ void discord_stop() {
     KillTimer(nullptr, timer_id);
 }
 
-void discord_update(const char* title, const char* artist, const char* album, double length) {
+void discord_update(const char* title, const char* artist, const char* album, double length, double position) {
     std::string artist_url = "https://www.last.fm/music/" + url_encode(artist);
     std::string track_url = artist_url + "/_/" + url_encode(title);
     std::string album_url = artist_url + "/" + url_encode(album);
@@ -68,8 +68,9 @@ void discord_update(const char* title, const char* artist, const char* album, do
 
     if (length > 0) {
         discordpp::ActivityTimestamps timestamps;
-        timestamps.SetStart(now);
-        timestamps.SetEnd(now + static_cast<uint64_t>(length * 1000));
+        auto start = now - static_cast<int64_t>(position * 1000);
+        timestamps.SetStart(start);
+        timestamps.SetEnd(start + static_cast<int64_t>(length * 1000));
         activity.SetTimestamps(timestamps);
     }
 
@@ -80,4 +81,11 @@ void discord_update(const char* title, const char* artist, const char* album, do
             FB2K_console_print("Discord RPC error: ", result.ToString().c_str());
         }
     });
+}
+
+void discord_clear() {
+    if (client) {
+        client->ClearRichPresence();
+        FB2K_console_print("Discord RPC cleared");
+    }
 }

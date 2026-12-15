@@ -3,4 +3,5 @@
 void discord_start();
 void discord_stop();
 
-void discord_update(const char* title, const char* artist, const char* album, double length);
+void discord_update(const char* title, const char* artist, const char* album, double length, double position);
+void discord_clear();

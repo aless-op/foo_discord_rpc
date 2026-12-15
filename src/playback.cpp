@@ -13,33 +13,56 @@ pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
         return text;
 }
 
+void send_presence(metadb_handle_ptr track, double position) {
+    pfc::string8 title = format_track(track, "%title%");
+    pfc::string8 artist = format_track(track, "%artist%");
+    pfc::string8 album = format_track(track, "%album%");
+    discord_update(title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position);
+}
+
 class discord_playback : public play_callback_static {
 public:
     unsigned get_flags() override {
-        return flag_on_playback_new_track | flag_on_playback_pause | flag_on_playback_stop;
+        return flag_on_playback_new_track | flag_on_playback_pause | flag_on_playback_stop | flag_on_playback_seek;
     }
 
     void on_playback_new_track(metadb_handle_ptr p_track) override {
-        pfc::string8 title = format_track(p_track, "%title%");
-        pfc::string8 artist = format_track(p_track, "%artist%");
-        pfc::string8 album = format_track(p_track, "%album%");
-        discord_update(title.c_str(), artist.c_str(), album.c_str(), p_track->get_length());
+        send_presence(p_track, 0);
     }
 
     void on_playback_starting(play_control::t_track_command, bool) override {}
+
     void on_playback_stop(play_control::t_stop_reason p_reason) override {
         if (p_reason != play_control::stop_reason_starting_another) {
             FB2K_console_print("Playback stopped");
+            discord_clear();
         }
     }
-    void on_playback_seek(double) override {}
+
+    void on_playback_seek(double seek) override {
+        metadb_handle_ptr track;
+        auto pc = playback_control::get();
+        if (pc->get_now_playing(track)) {
+            if (!pc->is_paused()) {
+                send_presence(track, seek);
+            }
+        }
+    }
+
     void on_playback_pause(bool p_state) override {
         if (p_state) {
             FB2K_console_print("Playback paused");
+            discord_clear();
         } else {
             FB2K_console_print("Playback resumed");
+            metadb_handle_ptr track;
+            auto pc = playback_control::get();
+            if (pc->get_now_playing(track)) {
+                send_presence(track, pc->playback_get_position());
+            }
         }
     }
+
     void on_playback_edited(metadb_handle_ptr) override {}
     void on_playback_dynamic_info(const file_info&) override {}
     void on_playback_dynamic_info_track(const file_info&) override {}
