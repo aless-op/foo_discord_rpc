@@ -21,15 +21,50 @@ namespace {
         std::string result;
         for (const char* p = text; *p != '\0'; ++p) {
             unsigned char c = *p;
-            if (std::isalnum(c) | c == '-' | c == '_' | c == '.' | c == '~') {
+            if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
                 result += c;
-            } else if (c == '\0') {
+            } else if (c == ' ') {
                 result += '+';
             } else {
                 result += std::format("%{:02X}", c);
             }
         }
         return result;
+    }
+
+    int char_count(const char* text) {
+        int count = 0;
+        for (const char* p = text; *p != '\0'; ++p) {
+            unsigned char c = *p;
+            if ((c & 0xC0) != 0x80) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    constexpr const char* padding = "\xE2\x80\x8B";
+    std::string validate(const char* text, const char* fallback) {
+        int length = char_count(text);
+        if (length == 0) {
+            return fallback;
+        } else if (length == 1) {
+            return std::string(text) + padding;
+        } else if (length > 128) {
+            int counter = 0;
+            for (size_t i = 0; text[i] != '\0'; ++i) {
+                unsigned char c = text[i];
+                if ((c & 0xC0) != 0x80) {
+                    if (counter == 128) {
+                        return std::string(text, i);
+                    }
+                    counter++;
+                }
+            }
+            return text;
+        } else {
+            return text;
+        }
     }
 }
 
@@ -40,11 +75,17 @@ void discord_start() {
 }
 
 void discord_stop() {
-    client.reset();
     KillTimer(nullptr, timer_id);
+    client.reset();
 }
 
-void discord_update(const char* title, const char* artist, const char* album, double length, double position) {
+void discord_update(const char* title, const char* display_title, const char* artist, const char* album, double length, double position) {
+    if (!client) return;
+
+    bool has_title = char_count(title) > 0;
+    bool has_artist = char_count(artist) > 0;
+    bool has_album = char_count(album) > 0;
+
     std::string artist_url = "https://www.last.fm/music/" + url_encode(artist);
     std::string track_url = artist_url + "/_/" + url_encode(title);
     std::string album_url = artist_url + "/" + url_encode(album);
@@ -54,16 +95,24 @@ void discord_update(const char* title, const char* artist, const char* album, do
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Listening);
     activity.SetName("foobar2000");
-    activity.SetDetails(title);
-    activity.SetDetailsUrl(track_url);
-    activity.SetState(artist);
-    activity.SetStateUrl(artist_url);
+    activity.SetDetails(validate(display_title, "Unknown title"));
+    if (has_title && has_artist && track_url.size() <= 256) {
+        activity.SetDetailsUrl(track_url);
+    }
+    activity.SetState(validate(artist, "Unknown artist"));
+    if (has_artist && artist_url.size() <= 256) {
+       activity.SetStateUrl(artist_url);
+    }
     activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::State);
     
     discordpp::ActivityAssets assets;
     assets.SetLargeImage("placeholder");
-    assets.SetLargeText(album);
-    assets.SetLargeUrl(album_url);
+    if (has_album) {
+        assets.SetLargeText(validate(album, ""));
+    }
+    if (has_album && has_artist && album_url.size() <= 256) {
+        assets.SetLargeUrl(album_url); 
+    }
     activity.SetAssets(assets);
 
     if (length > 0) {
@@ -76,9 +125,12 @@ void discord_update(const char* title, const char* artist, const char* album, do
 
     client->UpdateRichPresence(activity, [](discordpp::ClientResult result) {
         if (result.Successful()) {
-            FB2K_console_print("Discord RPC started");
+            FB2K_console_print("Discord RPC updated");
         } else {
             FB2K_console_print("Discord RPC error: ", result.ToString().c_str());
+            if (client) {
+                client->ClearRichPresence();
+            }
         }
     });
 }

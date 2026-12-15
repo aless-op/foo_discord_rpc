@@ -14,10 +14,11 @@ pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
 }
 
 void send_presence(metadb_handle_ptr track, double position) {
-    pfc::string8 title = format_track(track, "%title%");
-    pfc::string8 artist = format_track(track, "%artist%");
-    pfc::string8 album = format_track(track, "%album%");
-    discord_update(title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position);
+    pfc::string8 title = format_track(track, "$meta(title)");
+    pfc::string8 display_title = format_track(track, "$if2($meta(title),%filename%)");
+    pfc::string8 artist = format_track(track, "$meta(artist)");
+    pfc::string8 album = format_track(track, "$meta(album)");
+    discord_update(title.c_str(), display_title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position);
 }
 
 class discord_playback : public play_callback_static {
@@ -27,6 +28,8 @@ public:
     }
 
     void on_playback_new_track(metadb_handle_ptr p_track) override {
+        auto pc = playback_control::get();
+        if (pc->is_paused()) return;
         send_presence(p_track, 0);
     }
 
