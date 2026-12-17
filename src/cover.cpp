@@ -1,0 +1,70 @@
+#include <SDK/foobar2000.h>
+#include <SDK/album_art.h>
+#include <SDK/http_client.h>
+#include <nlohmann/json.hpp>
+#include "cover.h"
+
+namespace {
+    std::string url_encode(const char* text){
+        std::string result;
+        for (const char* p = text; *p != '\0'; ++p) {
+            unsigned char c = *p;
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~') {
+                result += c;
+            } else if (c == ' ') {
+                result += '+';
+            } else {
+                result += std::format("%{:02X}", c);
+            }
+        }
+        return result;
+    }
+}
+
+std::string fetch(const std::string& url, abort_callback& abort) {
+    for (int attempt = 1; ; attempt++) {
+        try {
+            auto request = http_client::get()->create_request("GET");
+            request->add_header("User-Agent", "foo_discord_rpc/0.1 (https://github.com/aless-op/foo_discord_rpc)");
+            file::ptr reply = request->run(url.c_str(), abort);
+            pfc::string8 text;
+            reply->read_string_raw(text, abort);
+            return std::string(text.c_str());
+        } catch (const std::exception& e) {
+            if (attempt >= 3 || std::string(e.what()).find("503") == std::string::npos) {
+                throw;
+            } else {
+                FB2K_console_print("503, retrying: ", url.c_str());
+                abort.sleep(2.0 * attempt);
+            }
+        }
+    }
+}
+
+std::string find_cover(const char* artist, const char* album){
+  
+    try {
+        std::string query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
+        std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
+        abort_callback_dummy abort;
+        std::string body = fetch(url, abort);
+        auto data = nlohmann::json::parse(body);
+        for (const auto& item : data.at("releases")) {
+            std::string id = item.value("id", "");
+            std::string title = item.value("title", "");
+            std::string date = item.value("date", "");
+            abort.sleep(1.0);
+            try {
+                std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
+                fetch(coverUrl, abort);
+                FB2K_console_print("Cover retrieved for: ", title.c_str());
+                return coverUrl;
+            } catch (const std::exception& e) {
+                FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
+            }
+        }
+    } catch (const std::exception& e) {
+        FB2K_console_print("Cover request failed: ", e.what());
+    }
+    return "";
+}

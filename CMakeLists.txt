@@ -20,6 +20,7 @@ add_library(foo_discord_rpc SHARED
     src/initquit.cpp
     src/playback.cpp
     src/discord.cpp
+    src/cover.cpp
 )
 
 target_include_directories(foo_discord_rpc PRIVATE
@@ -28,6 +29,7 @@ target_include_directories(foo_discord_rpc PRIVATE
     "${WTL_PATH}/Include"
     "${DISCORD_SDK_PATH}/include"
     "${CMAKE_SOURCE_DIR}/include"
+    "${CMAKE_SOURCE_DIR}/external/nlohmann_json"
 )
 
 target_link_libraries(foo_discord_rpc PRIVATE

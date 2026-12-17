@@ -1,5 +1,7 @@
 #include <SDK/foobar2000.h>
+#include <SDK/app_close_blocker.h>
 #include "discord_rpc.h"
+#include "cover.h"
 
 namespace {
 
@@ -28,6 +30,17 @@ public:
     }
 
     void on_playback_new_track(metadb_handle_ptr p_track) override {
+        pfc::string8 artist = format_track(p_track, "$meta(artist)");
+        pfc::string8 album = format_track(p_track, "$meta(album)");
+        std::string artistCopy = artist.c_str();
+        std::string albumCopy = album.c_str();
+
+        fb2k::splitTask([artistCopy, albumCopy] {
+            std::string cover = find_cover(artistCopy.c_str(), albumCopy.c_str());
+            if (!cover.empty()) {
+                FB2K_console_print("Cover found: ", cover.c_str()); 
+            }
+        });
         auto pc = playback_control::get();
         if (pc->is_paused()) return;
         send_presence(p_track, 0);
