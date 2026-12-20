@@ -79,7 +79,7 @@ void discord_stop() {
     client.reset();
 }
 
-void discord_update(const char* title, const char* display_title, const char* artist, const char* album, double length, double position) {
+void discord_update(const char* title, const char* display_title, const char* artist, const char* album, double length, double position, const char* cover_url) {
     if (!client) return;
 
     bool has_title = char_count(title) > 0;
@@ -106,7 +106,11 @@ void discord_update(const char* title, const char* display_title, const char* ar
     activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::State);
     
     discordpp::ActivityAssets assets;
-    assets.SetLargeImage("placeholder");
+    if (cover_url[0] != '\0' && std::strlen(cover_url) <= 256) {
+        assets.SetLargeImage(cover_url);
+    } else {
+        assets.SetLargeImage("placeholder");
+    }
     if (has_album) {
         assets.SetLargeText(validate(album, ""));
     }

@@ -15,12 +15,12 @@ pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
         return text;
 }
 
-void send_presence(metadb_handle_ptr track, double position) {
+void send_presence(metadb_handle_ptr track, double position, const char* cover = "") {
     pfc::string8 title = format_track(track, "$meta(title)");
     pfc::string8 display_title = format_track(track, "$if2($meta(title),%filename%)");
     pfc::string8 artist = format_track(track, "$meta(artist)");
     pfc::string8 album = format_track(track, "$meta(album)");
-    discord_update(title.c_str(), display_title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position);
+    discord_update(title.c_str(), display_title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position, cover);
 }
 
 class discord_playback : public play_callback_static {
@@ -35,10 +35,18 @@ public:
         std::string artistCopy = artist.c_str();
         std::string albumCopy = album.c_str();
 
-        fb2k::splitTask([artistCopy, albumCopy] {
+        fb2k::splitTask([artistCopy, albumCopy, p_track] {
             std::string cover = find_cover(artistCopy.c_str(), albumCopy.c_str());
             if (!cover.empty()) {
-                FB2K_console_print("Cover found: ", cover.c_str()); 
+                fb2k::inMainThread([p_track, cover] {
+                    metadb_handle_ptr now;
+                    auto pc = playback_control::get();
+                    if ((!pc->get_now_playing(now) || now != p_track) || pc->is_paused()) {
+                        return;
+                    } else {
+                        send_presence(p_track, pc->playback_get_position(), cover.c_str());
+                    }
+                });
             }
         });
         auto pc = playback_control::get();
