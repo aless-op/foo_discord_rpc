@@ -31,7 +31,7 @@ std::string fetch(const std::string& url, abort_callback& abort) {
             reply->read_string_raw(text, abort);
             return std::string(text.c_str());
         } catch (const std::exception& e) {
-            if (attempt >= 3 || std::string(e.what()).find("503") == std::string::npos) {
+            if (attempt >= 5 || std::string(e.what()).find("503") == std::string::npos) {
                 throw;
             } else {
                 FB2K_console_print("503, retrying: ", url.c_str());
@@ -41,8 +41,9 @@ std::string fetch(const std::string& url, abort_callback& abort) {
     }
 }
 
-std::string find_cover(const char* artist, const char* album){
-  
+std::string find_cover(const char* artist, const char* album, bool& definitive) {
+    definitive = false;
+    bool clean = true;
     try {
         std::string query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
         std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
@@ -58,13 +59,19 @@ std::string find_cover(const char* artist, const char* album){
                 std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
                 fetch(coverUrl, abort);
                 FB2K_console_print("Cover retrieved for: ", title.c_str());
+                definitive = true;
                 return coverUrl;
             } catch (const std::exception& e) {
+                if (std::string(e.what()).find("404") == std::string::npos) {
+                    clean = false;
+                }
                 FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
             }
         }
     } catch (const std::exception& e) {
+        clean = false;
         FB2K_console_print("Cover request failed: ", e.what());
     }
+    definitive = clean;
     return "";
 }
