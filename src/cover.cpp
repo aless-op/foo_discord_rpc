@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <SDK/foobar2000.h>
 #include <SDK/album_art.h>
 #include <SDK/http_client.h>
@@ -21,7 +22,7 @@ namespace {
     }
 }
 
-std::string fetch(const std::string& url, abort_callback& abort) {
+std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5) {
     for (int attempt = 1; ; attempt++) {
         try {
             auto request = http_client::get()->create_request("GET");
@@ -31,11 +32,11 @@ std::string fetch(const std::string& url, abort_callback& abort) {
             reply->read_string_raw(text, abort);
             return std::string(text.c_str());
         } catch (const std::exception& e) {
-            if (attempt >= 5 || std::string(e.what()).find("503") == std::string::npos) {
+            if (attempt >= max_attempts || std::string(e.what()).find("503") == std::string::npos) {
                 throw;
             } else {
                 FB2K_console_print("503, retrying: ", url.c_str());
-                abort.sleep(2.0 * attempt);
+                abort.sleep((std::min)(2.0 * attempt, 10.0));
             }
         }
     }
@@ -54,16 +55,19 @@ std::string find_cover(const char* artist, const char* album, bool& definitive) 
             std::string id = item.value("id", "");
             std::string title = item.value("title", "");
             std::string date = item.value("date", "");
+            FB2K_console_print("Candidate: ", title.c_str(), " | ", date.c_str(), " | ", id.c_str());
             abort.sleep(1.0);
             try {
                 std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
-                fetch(coverUrl, abort);
+                fetch(coverUrl, abort, 8);
                 FB2K_console_print("Cover retrieved for: ", title.c_str());
                 definitive = true;
                 return coverUrl;
             } catch (const std::exception& e) {
-                if (std::string(e.what()).find("404") == std::string::npos) {
+                std::string message = e.what();
+                if (message.find("404") != std::string::npos) {
                     clean = false;
+                    break;
                 }
                 FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
             }

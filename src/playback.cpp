@@ -1,4 +1,5 @@
 #include <unordered_map>
+#include <unordered_set>
 #include <SDK/foobar2000.h>
 #include <SDK/app_close_blocker.h>
 #include "discord_rpc.h"
@@ -7,6 +8,7 @@
 namespace {
 
 std::unordered_map<std::string, std::string> cover_cache;
+std::unordered_set<std::string> pending;
 
 pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
         titleformat_object::ptr script;
@@ -39,10 +41,13 @@ void show_track(metadb_handle_ptr track, double position) {
         return;
     } else {
         send_presence(track, position);
+        if (pending.count(key)) return;
+        pending.insert(key);
         fb2k::splitTask([artistCopy, albumCopy, track, key] {
             bool definitive = false;
             std::string cover = find_cover(artistCopy.c_str(), albumCopy.c_str(), definitive);
             fb2k::inMainThread([track, cover, key, definitive] {
+                pending.erase(key);
                 if (definitive) cover_cache[key] = cover;
                 metadb_handle_ptr now;
                 auto pc = playback_control::get();
