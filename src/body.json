@@ -1,0 +1,328 @@
+{
+  "created": "2026-12-21T13:46:01.570Z",
+  "count": 6,
+  "offset": 0,
+  "releases": [
+    {
+      "id": "0a46deca-9f69-4102-8833-1e49eb85659b",
+      "score": 100,
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+      "artist-credit-id": "565de5aa-db13-3e6e-a531-14fd99de5ab0",
+      "count": 1,
+      "title": "LOSE LOOSE Day",
+      "status": "Official",
+      "packaging": "None",
+      "text-representation": { "language": "jpn", "script": "Jpan" },
+      "artist-credit": [
+        {
+          "name": "美波",
+          "artist": {
+            "id": "be5ae183-78b6-4564-93e1-553d752d3b84",
+            "name": "美波",
+            "sort-name": "Minami",
+            "disambiguation": "J-pop/rock singer-songwriter"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "29549ef3-a8c6-4b6d-857a-6666ef6a142c",
+        "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "title": "LOSE LOOSE Day",
+        "primary-type": "EP"
+      },
+      "date": "2023-03-22",
+      "country": "XW",
+      "release-events": [
+        {
+          "date": "2023-03-22",
+          "area": {
+            "id": "525d4e18-3d00-31b9-a58b-a146a916de8f",
+            "name": "[Worldwide]",
+            "sort-name": "[Worldwide]",
+            "iso-3166-1-codes": ["XW"]
+          }
+        }
+      ],
+      "barcode": "5054197603594",
+      "label-info": [
+        {
+          "label": {
+            "id": "26ea8229-7cf7-4482-8dae-15589ceb5398",
+            "name": "Warner Music Japan"
+          }
+        }
+      ],
+      "track-count": 5,
+      "media": [
+        {
+          "id": "4929bdda-8180-3a1a-85ee-755602f37040",
+          "format": "Digital Media",
+          "disc-count": 0,
+          "track-count": 5
+        }
+      ]
+    },
+    {
+      "id": "cdaee880-497c-4cc6-8066-ea000f03b114",
+      "score": 100,
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "artist-credit-id": "565de5aa-db13-3e6e-a531-14fd99de5ab0",
+      "count": 1,
+      "title": "LOSE LOOSE Day",
+      "status": "Official",
+      "disambiguation": "初回限定盤 YELLOW CHECK",
+      "text-representation": { "language": "jpn", "script": "Jpan" },
+      "artist-credit": [
+        {
+          "name": "美波",
+          "artist": {
+            "id": "be5ae183-78b6-4564-93e1-553d752d3b84",
+            "name": "美波",
+            "sort-name": "Minami",
+            "disambiguation": "J-pop/rock singer-songwriter"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "29549ef3-a8c6-4b6d-857a-6666ef6a142c",
+        "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "title": "LOSE LOOSE Day",
+        "primary-type": "EP"
+      },
+      "date": "2023-03-22",
+      "country": "JP",
+      "release-events": [
+        {
+          "date": "2023-03-22",
+          "area": {
+            "id": "2db42837-c832-3c27-b4a3-08198f75693c",
+            "name": "Japan",
+            "sort-name": "Japan",
+            "iso-3166-1-codes": ["JP"]
+          }
+        }
+      ],
+      "barcode": "4943674370221",
+      "asin": "B0BSL7NFP8",
+      "label-info": [
+        {
+          "catalog-number": "WPCL-13462",
+          "label": {
+            "id": "26ea8229-7cf7-4482-8dae-15589ceb5398",
+            "name": "Warner Music Japan"
+          }
+        }
+      ],
+      "track-count": 5,
+      "media": [
+        {
+          "id": "55116e0f-c47d-3fe0-9144-fe2a58e1ae47",
+          "format": "CD",
+          "disc-count": 0,
+          "track-count": 5
+        }
+      ]
+    },
+    {
+      "id": "cd22313c-d4e1-4552-898b-4508cf308bc3",
+      "score": 100,
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "artist-credit-id": "565de5aa-db13-3e6e-a531-14fd99de5ab0",
+      "count": 2,
+      "title": "LOSE LOOSE Day",
+      "status": "Official",
+      "disambiguation": "初回限定盤 GREEN CHECK",
+      "text-representation": { "language": "jpn", "script": "Jpan" },
+      "artist-credit": [
+        {
+          "name": "美波",
+          "artist": {
+            "id": "be5ae183-78b6-4564-93e1-553d752d3b84",
+            "name": "美波",
+            "sort-name": "Minami",
+            "disambiguation": "J-pop/rock singer-songwriter"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "29549ef3-a8c6-4b6d-857a-6666ef6a142c",
+        "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "title": "LOSE LOOSE Day",
+        "primary-type": "EP"
+      },
+      "date": "2023-03-22",
+      "country": "JP",
+      "release-events": [
+        {
+          "date": "2023-03-22",
+          "area": {
+            "id": "2db42837-c832-3c27-b4a3-08198f75693c",
+            "name": "Japan",
+            "sort-name": "Japan",
+            "iso-3166-1-codes": ["JP"]
+          }
+        }
+      ],
+      "barcode": "4943674370238",
+      "asin": "B0BSL8HTJG",
+      "label-info": [
+        {
+          "catalog-number": "WPCL-13464",
+          "label": {
+            "id": "26ea8229-7cf7-4482-8dae-15589ceb5398",
+            "name": "Warner Music Japan"
+          }
+        },
+        {
+          "catalog-number": "WPCL-13463",
+          "label": {
+            "id": "26ea8229-7cf7-4482-8dae-15589ceb5398",
+            "name": "Warner Music Japan"
+          }
+        }
+      ],
+      "track-count": 10,
+      "media": [
+        {
+          "id": "56c69a39-c45a-3ec6-a6c1-4346042e2c9d",
+          "format": "CD",
+          "disc-count": 0,
+          "track-count": 5
+        },
+        {
+          "id": "32d50de9-7138-3b62-9e46-1bbce773e54e",
+          "format": "CD",
+          "disc-count": 0,
+          "track-count": 5
+        }
+      ]
+    },
+    {
+      "id": "4c42afca-391b-4bbe-9960-1bf0dca3c742",
+      "score": 100,
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "artist-credit-id": "565de5aa-db13-3e6e-a531-14fd99de5ab0",
+      "count": 1,
+      "title": "LOSE LOOSE Day",
+      "status": "Official",
+      "disambiguation": "初回限定盤 RED CHECK",
+      "text-representation": { "language": "jpn", "script": "Jpan" },
+      "artist-credit": [
+        {
+          "name": "美波",
+          "artist": {
+            "id": "be5ae183-78b6-4564-93e1-553d752d3b84",
+            "name": "美波",
+            "sort-name": "Minami",
+            "disambiguation": "J-pop/rock singer-songwriter"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "29549ef3-a8c6-4b6d-857a-6666ef6a142c",
+        "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "title": "LOSE LOOSE Day",
+        "primary-type": "EP"
+      },
+      "date": "2023-03-22",
+      "country": "JP",
+      "release-events": [
+        {
+          "date": "2023-03-22",
+          "area": {
+            "id": "2db42837-c832-3c27-b4a3-08198f75693c",
+            "name": "Japan",
+            "sort-name": "Japan",
+            "iso-3166-1-codes": ["JP"]
+          }
+        }
+      ],
+      "barcode": "4943674370214",
+      "asin": "B0BSLBFHG9",
+      "label-info": [
+        {
+          "catalog-number": "WPCL-13461",
+          "label": {
+            "id": "26ea8229-7cf7-4482-8dae-15589ceb5398",
+            "name": "Warner Music Japan"
+          }
+        }
+      ],
+      "track-count": 5,
+      "media": [
+        {
+          "id": "65253cf0-d46a-3456-9cfe-28ac4a856348",
+          "format": "CD",
+          "disc-count": 0,
+          "track-count": 5
+        }
+      ]
+    },
+    {
+      "id": "c084bc95-8fd8-476a-b6e4-7a6b05b9c4b6",
+      "score": 100,
+      "status-id": "41121bb9-3413-3818-8a9a-9742318349aa",
+      "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+      "artist-credit-id": "565de5aa-db13-3e6e-a531-14fd99de5ab0",
+      "count": 1,
+      "title": "LOSE LOOSE Day",
+      "status": "Pseudo-Release",
+      "packaging": "None",
+      "text-representation": { "language": "eng", "script": "Latn" },
+      "artist-credit": [
+        {
+          "name": "美波",
+          "artist": {
+            "id": "be5ae183-78b6-4564-93e1-553d752d3b84",
+            "name": "美波",
+            "sort-name": "Minami",
+            "disambiguation": "J-pop/rock singer-songwriter"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "29549ef3-a8c6-4b6d-857a-6666ef6a142c",
+        "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+        "title": "LOSE LOOSE Day",
+        "primary-type": "EP"
+      },
+      "date": "2023-03-22",
+      "country": "XW",
+      "release-events": [
+        {
+          "date": "2023-03-22",
+          "area": {
+            "id": "525d4e18-3d00-31b9-a58b-a146a916de8f",
+            "name": "[Worldwide]",
+            "sort-name": "[Worldwide]",
+            "iso-3166-1-codes": ["XW"]
+          }
+        }
+      ],
+      "barcode": "5054197603594",
+      "label-info": [
+        {
+          "label": {
+            "id": "26ea8229-7cf7-4482-8dae-15589ceb5398",
+            "name": "Warner Music Japan"
+          }
+        }
+      ],
+      "track-count": 5,
+      "media": [
+        {
+          "id": "9b128d88-a15b-3207-8d3f-9d04d20a793a",
+          "format": "Digital Media",
+          "disc-count": 0,
+          "track-count": 5
+        }
+      ]
+    }
+  ]
+}
