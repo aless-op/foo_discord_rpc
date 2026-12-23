@@ -32,13 +32,17 @@ void send_presence(metadb_handle_ptr track, double position, const char* cover =
 void show_track(metadb_handle_ptr track, double position) {
     pfc::string8 artist = format_track(track, "$meta(artist)");
     pfc::string8 album = format_track(track, "$meta(album)");
+    pfc::string8 mbid = format_track(track, "$meta(musicbrainz_albumid)");
+    pfc::string8 group_mbid = format_track(track, "$meta(musicbrainz_releasegroupid)");
     std::string artistCopy = artist.c_str();
     std::string albumCopy = album.c_str();
+    std::string mbidCopy = mbid.c_str();
+    std::string groupCopy = group_mbid.c_str();
     if (!cache_loaded) {
         cache_loaded = true;
         cover_cache_load(cover_cache);
     }
-    std::string key = artistCopy + "\n" + albumCopy;
+    std::string key = groupCopy.empty() ? (mbidCopy.empty() ? artistCopy + "\n" + albumCopy : "mbid:" + mbidCopy) : "group:" + groupCopy; 
     auto it = cover_cache.find(key);
     if (it != cover_cache.end()) {
         send_presence(track, position, it->second.c_str());
@@ -47,9 +51,9 @@ void show_track(metadb_handle_ptr track, double position) {
         send_presence(track, position);
         if (pending.count(key)) return;
         pending.insert(key);
-        fb2k::splitTask([artistCopy, albumCopy, track, key] {
+        fb2k::splitTask([mbidCopy, groupCopy, artistCopy, albumCopy, track, key] {
             bool definitive = false;
-            std::string cover = find_cover(artistCopy.c_str(), albumCopy.c_str(), definitive);
+            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive);
             fb2k::inMainThread([track, cover, key, definitive] {
                 pending.erase(key);
                 if (definitive) cover_cache[key] = cover;

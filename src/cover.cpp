@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <set>
+#include <cctype>
+#include <vector>
 #include <SDK/foobar2000.h>
 #include <SDK/album_art.h>
 #include <SDK/http_client.h>
@@ -30,6 +32,15 @@ namespace {
         return pfc::string8(cache_dir()) + "\\covers.json";
     }
 
+    bool is_mbid(const std::string& text) {
+        if (text.length() != 36) return false;
+        if (text[8] != '-' || text[13] != '-' || text[18] != '-' || text[23] != '-') return false;
+        for (size_t i = 0; i < text.length(); i++) {
+            if (i == 8 || i == 13 || i == 18 || i == 23) continue;
+            if (!std::isxdigit(static_cast<unsigned char>(text[i]))) return false;
+        }
+        return true;
+    }
 }
 
 std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5) {
@@ -51,9 +62,35 @@ std::string fetch(const std::string& url, abort_callback& abort, int max_attempt
     }
 }
 
-std::string find_cover(const char* artist, const char* album, bool& definitive) {
+std::string find_cover(const char* mbid, const char* group_mbid, const char* artist, const char* album, bool& definitive) {
     definitive = false;
     bool clean = true;
+    std::vector<std::string> candidates;
+    if (is_mbid(group_mbid)) {
+        candidates.push_back("https://coverartarchive.org/release-group/" + std::string(group_mbid) + "/front-500");
+    }
+    if (is_mbid(mbid)) {
+        candidates.push_back("https://coverartarchive.org/release/" + std::string(mbid) + "/front-500");
+    }
+    if (!candidates.empty()) {
+        abort_callback_dummy abort;
+        for (const auto& candidate : candidates) {   
+            try {
+                fetch(candidate, abort, 8);
+                definitive = true;
+                return candidate;
+            } catch (const std::exception& e) {
+                std::string message = e.what();
+                if (message.find("404") == std::string::npos) {
+                    FB2K_console_print("Release-group has no cover: ", e.what());
+                    definitive = false;
+                    return "";
+                }
+            }
+        }
+        definitive = true;
+        return "";
+    }
     try {
         std::string query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
         std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
