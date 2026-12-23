@@ -21,6 +21,15 @@ namespace {
         }
         return result;
     }
+
+    pfc::string8 cache_dir() {
+        return core_api::pathInProfile("foo_discord_rpc");
+    }
+
+    pfc::string8 cache_file() {
+        return pfc::string8(cache_dir()) + "\\covers.json";
+    }
+
 }
 
 std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5) {
@@ -33,12 +42,11 @@ std::string fetch(const std::string& url, abort_callback& abort, int max_attempt
             reply->read_string_raw(text, abort);
             return std::string(text.c_str());
         } catch (const std::exception& e) {
-            if (attempt >= max_attempts || std::string(e.what()).find("503") == std::string::npos) {
+            if (attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
                 throw;
-            } else {
-                FB2K_console_print("503, retrying: ", url.c_str());
-                abort.sleep((std::min)(2.0 * attempt, 10.0));
             }
+            FB2K_console_print("Request failed, retrying (", e.what(), "): ", url.c_str());
+            abort.sleep((std::min)(2.0 * attempt, 10.0));
         }
     }
 }
@@ -76,6 +84,8 @@ std::string find_cover(const char* artist, const char* album, bool& definitive) 
 
                         if (message.find("404") == std::string::npos) {
                             FB2K_console_print("Release-group cover request failed: ", e.what());
+                            clean = false;
+                            break;
                         }
                     }
                 }
@@ -90,12 +100,12 @@ std::string find_cover(const char* artist, const char* album, bool& definitive) 
                 return coverUrl;
             } catch (const std::exception& e) {
                 std::string message = e.what();
-                if (message.find("404") != std::string::npos) {
+                if (message.find("404") == std::string::npos) {
+                    FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
                     clean = false;
                     break;
                 }
-                FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
-            }
+            }   
         }
     } catch (const std::exception& e) {
         clean = false;
@@ -103,4 +113,51 @@ std::string find_cover(const char* artist, const char* album, bool& definitive) 
     }
     definitive = clean;
     return "";
+}
+
+void cover_cache_load(std::unordered_map<std::string, std::string>& out) {
+    try{
+        file::ptr f;
+        abort_callback_dummy abort;
+        if (!filesystem::g_exists(cache_file(), abort)) {
+            return;
+        }
+        filesystem::g_open_read(f, cache_file(), abort);
+        pfc::string8 text;
+        f->read_string_raw(text, abort);
+        auto data = nlohmann::json::parse(text.c_str());
+        for (auto& [key, value] : data.items()) {
+            if (value.is_string() && !value.get<std::string>().empty()) {
+                out[key] = value.get<std::string>();
+            }
+        }
+    } catch(const std::exception& e) {
+        //TODO: Prevent the file from being completely overwritten after this error
+        FB2K_console_print("Covers cache file missing or corrupted: ", e.what());
+    }
+}
+
+void cover_cache_save(const std::unordered_map<std::string, std::string>& cache) {
+    try {
+        abort_callback_dummy abort;
+        if (!filesystem::g_exists(cache_dir(), abort)) {
+            filesystem::g_create_directory(cache_dir(), abort);
+        }
+        std::unordered_map<std::string, std::string> found;
+        for (const auto& [key, value] : cache) {
+            if (!value.empty()) found[key] = value;
+        }
+        nlohmann::json j = found;
+        std::string text = j.dump(2);
+        file::ptr f;
+        std::string tmp = std::string(cache_file().c_str()) + ".tmp";
+        filesystem::g_open_write_new(f, tmp.c_str(), abort);
+        f->write_object(text.data(), text.size(), abort);
+        f.release();
+        if (filesystem::g_exists(cache_file(), abort)) filesystem::g_remove(cache_file(), abort);
+        filesystem::g_move(tmp.c_str(), cache_file(), abort);
+    } catch(const std::exception& e) {
+        FB2K_console_print("Could not save covers cache: ", e.what());
+    }
+    
 }

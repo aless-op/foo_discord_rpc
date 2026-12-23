@@ -9,6 +9,7 @@ namespace {
 
 std::unordered_map<std::string, std::string> cover_cache;
 std::unordered_set<std::string> pending;
+bool cache_loaded = false;
 
 pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
         titleformat_object::ptr script;
@@ -33,7 +34,10 @@ void show_track(metadb_handle_ptr track, double position) {
     pfc::string8 album = format_track(track, "$meta(album)");
     std::string artistCopy = artist.c_str();
     std::string albumCopy = album.c_str();
-
+    if (!cache_loaded) {
+        cache_loaded = true;
+        cover_cache_load(cover_cache);
+    }
     std::string key = artistCopy + "\n" + albumCopy;
     auto it = cover_cache.find(key);
     if (it != cover_cache.end()) {
@@ -49,6 +53,7 @@ void show_track(metadb_handle_ptr track, double position) {
             fb2k::inMainThread([track, cover, key, definitive] {
                 pending.erase(key);
                 if (definitive) cover_cache[key] = cover;
+                if (definitive && !cover.empty()) cover_cache_save(cover_cache);
                 metadb_handle_ptr now;
                 auto pc = playback_control::get();
                 if (!pc->get_now_playing(now) || now != track || pc->is_paused() || cover.empty()) {
