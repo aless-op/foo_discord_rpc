@@ -11,6 +11,9 @@ std::unordered_map<std::string, std::string> cover_cache;
 std::unordered_set<std::string> pending;
 bool cache_loaded = false;
 
+std::string last_key;
+uint64_t current_generation = 0;
+
 pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
         titleformat_object::ptr script;
         titleformat_compiler::get()->compile_safe(script, pattern);
@@ -43,6 +46,10 @@ void show_track(metadb_handle_ptr track, double position) {
         cover_cache_load(cover_cache);
     }
     std::string key = groupCopy.empty() ? (mbidCopy.empty() ? artistCopy + "\n" + albumCopy : "mbid:" + mbidCopy) : "group:" + groupCopy; 
+    if (key != last_key) {
+        last_key = key;
+        current_generation = cover_new_generation();
+    }
     auto it = cover_cache.find(key);
     if (it != cover_cache.end()) {
         send_presence(track, position, it->second.c_str());
@@ -51,9 +58,9 @@ void show_track(metadb_handle_ptr track, double position) {
         send_presence(track, position);
         if (pending.count(key)) return;
         pending.insert(key);
-        fb2k::splitTask([mbidCopy, groupCopy, artistCopy, albumCopy, track, key] {
+        fb2k::splitTask([mbidCopy, groupCopy, artistCopy, albumCopy, track, key, generation = current_generation] {
             bool definitive = false;
-            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive);
+            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive, generation);
             fb2k::inMainThread([track, cover, key, definitive] {
                 pending.erase(key);
                 if (definitive) cover_cache[key] = cover;

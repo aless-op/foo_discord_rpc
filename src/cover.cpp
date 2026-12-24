@@ -3,6 +3,7 @@
 #include <cctype>
 #include <vector>
 #include <atomic>
+#include <stdexcept>
 #include <SDK/foobar2000.h>
 #include <SDK/album_art.h>
 #include <SDK/http_client.h>
@@ -14,7 +15,11 @@ namespace {
         static abort_callback_impl instance;
         return instance;
     }
+
     std::atomic<int> g_running{0};
+
+    std::atomic<uint64_t> g_generation{0};
+    bool is_stale(uint64_t g) { return g != 0 && g != g_generation.load(); }
 
     struct RunningGuard {
         RunningGuard() { g_running++; }
@@ -63,10 +68,11 @@ void cover_shutdown() {
     }
 }
 
-std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5) {
+std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0) {
     if (abort.is_aborting()) throw;
     for (int attempt = 1; ; attempt++) {
         try {
+            if (is_stale(generation)) throw std::runtime_error("stale");
             auto request = http_client::get()->create_request("GET");
             request->add_header("User-Agent", "foo_discord_rpc/0.1 (https://github.com/aless-op/foo_discord_rpc)");
             file::ptr reply = request->run(url.c_str(), abort);
@@ -84,9 +90,10 @@ std::string fetch(const std::string& url, abort_callback& abort, int max_attempt
     }
 }
 
-std::string find_cover(const char* mbid, const char* group_mbid, const char* artist, const char* album, bool& definitive) {
+std::string find_cover(const char* mbid, const char* group_mbid, const char* artist, const char* album, bool& definitive, uint64_t generation) {
     RunningGuard guard;
     abort_callback_impl& g_abort = abort_object();
+    auto cancelled = [&] { return g_abort.is_aborting() || is_stale(generation); };
     definitive = false;
     bool clean = true;
     std::vector<std::string> candidates;
@@ -97,13 +104,14 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         candidates.push_back("https://coverartarchive.org/release/" + std::string(mbid) + "/front-500");
     }
     if (!candidates.empty()) {
-        for (const auto& candidate : candidates) {   
+        for (const auto& candidate : candidates) {
+            if (cancelled()) { definitive = false; return ""; }
             try {
-                fetch(candidate, g_abort, 8);
+                fetch(candidate, g_abort, 8, generation);
                 definitive = true;
                 return candidate;
             } catch (const std::exception& e) {
-                if (g_abort.is_aborting()) { definitive = false; return ""; }
+                if (cancelled()) { definitive = false; return ""; }
                 std::string message = e.what();
                 if (message.find("404") == std::string::npos) {
                     FB2K_console_print("Release-group has no cover: ", e.what());
@@ -118,10 +126,11 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
     try {
         std::string query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
         std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
-        std::string body = fetch(url, g_abort);
+        std::string body = fetch(url, g_abort, 5, generation);
         std::set<std::string> tried_groups;
         auto data = nlohmann::json::parse(body);
         for (const auto& item : data.at("releases")) {
+            if (cancelled()) { definitive = false; return ""; }
             std::string id = item.value("id", "");
             std::string title = item.value("title", "");
             std::string date = item.value("date", "");
@@ -132,7 +141,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                     try {
                         std::string coverUrl = "https://coverartarchive.org/release-group/" + group_id + "/front-500";
 
-                        fetch(coverUrl, g_abort, 8);
+                        fetch(coverUrl, g_abort, 8, generation);
 
                         FB2K_console_print("Release-group cover retrieved: ", title.c_str());
 
@@ -140,7 +149,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                         return coverUrl;
 
                     } catch (const std::exception& e) {
-                        if (g_abort.is_aborting()) { definitive = false; return ""; }
+                        if (cancelled()) { definitive = false; return ""; }
                         std::string message = e.what();
 
                         if (message.find("404") == std::string::npos) {
@@ -155,12 +164,12 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
             g_abort.sleep(1.0);
             try {
                 std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
-                fetch(coverUrl, g_abort, 8);
+                fetch(coverUrl, g_abort, 8, generation);
                 FB2K_console_print("Cover retrieved for: ", title.c_str());
                 definitive = true;
                 return coverUrl;
             } catch (const std::exception& e) {
-                if (g_abort.is_aborting()) { definitive = false; return ""; }
+                if (cancelled()) { definitive = false; return ""; }
                 std::string message = e.what();
                 if (message.find("404") == std::string::npos) {
                     FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
@@ -170,12 +179,16 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
             }   
         }
     } catch (const std::exception& e) {
-        if (g_abort.is_aborting()) { definitive = false; return ""; }
+        if (cancelled()) { definitive = false; return ""; }
         clean = false;
         FB2K_console_print("Cover request failed: ", e.what());
     }
     definitive = clean;
     return "";
+}
+
+uint64_t cover_new_generation() {
+    return ++g_generation;
 }
 
 void cover_cache_load(std::unordered_map<std::string, std::string>& out) {
