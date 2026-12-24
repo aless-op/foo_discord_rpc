@@ -7,6 +7,7 @@
 #include <format>
 #include <cctype>
 #include <chrono>
+#include "cover.h"
 
 namespace {
     constexpr uint64_t application_id = 1579917545056632845;
@@ -75,6 +76,7 @@ void discord_start() {
 }
 
 void discord_stop() {
+    cover_shutdown();
     KillTimer(nullptr, timer_id);
     client.reset();
 }

@@ -2,6 +2,7 @@
 #include <set>
 #include <cctype>
 #include <vector>
+#include <atomic>
 #include <SDK/foobar2000.h>
 #include <SDK/album_art.h>
 #include <SDK/http_client.h>
@@ -9,6 +10,17 @@
 #include "cover.h"
 
 namespace {
+    abort_callback_impl& abort_object() {
+        static abort_callback_impl instance;
+        return instance;
+    }
+    std::atomic<int> g_running{0};
+
+    struct RunningGuard {
+        RunningGuard() { g_running++; }
+        ~RunningGuard() { g_running--; }
+    };
+
     std::string url_encode(const char* text){
         std::string result;
         for (const char* p = text; *p != '\0'; ++p) {
@@ -43,7 +55,16 @@ namespace {
     }
 }
 
+void cover_shutdown() {
+    abort_object().set();
+    ULONGLONG deadline = GetTickCount64() + 3000;
+    while (g_running > 0 && GetTickCount64() < deadline) {
+        Sleep(20);
+    }
+}
+
 std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5) {
+    if (abort.is_aborting()) throw;
     for (int attempt = 1; ; attempt++) {
         try {
             auto request = http_client::get()->create_request("GET");
@@ -53,6 +74,7 @@ std::string fetch(const std::string& url, abort_callback& abort, int max_attempt
             reply->read_string_raw(text, abort);
             return std::string(text.c_str());
         } catch (const std::exception& e) {
+            if (abort.is_aborting()) throw;
             if (attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
                 throw;
             }
@@ -63,6 +85,8 @@ std::string fetch(const std::string& url, abort_callback& abort, int max_attempt
 }
 
 std::string find_cover(const char* mbid, const char* group_mbid, const char* artist, const char* album, bool& definitive) {
+    RunningGuard guard;
+    abort_callback_impl& g_abort = abort_object();
     definitive = false;
     bool clean = true;
     std::vector<std::string> candidates;
@@ -73,13 +97,13 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         candidates.push_back("https://coverartarchive.org/release/" + std::string(mbid) + "/front-500");
     }
     if (!candidates.empty()) {
-        abort_callback_dummy abort;
         for (const auto& candidate : candidates) {   
             try {
-                fetch(candidate, abort, 8);
+                fetch(candidate, g_abort, 8);
                 definitive = true;
                 return candidate;
             } catch (const std::exception& e) {
+                if (g_abort.is_aborting()) { definitive = false; return ""; }
                 std::string message = e.what();
                 if (message.find("404") == std::string::npos) {
                     FB2K_console_print("Release-group has no cover: ", e.what());
@@ -94,8 +118,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
     try {
         std::string query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
         std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
-        abort_callback_dummy abort;
-        std::string body = fetch(url, abort);
+        std::string body = fetch(url, g_abort);
         std::set<std::string> tried_groups;
         auto data = nlohmann::json::parse(body);
         for (const auto& item : data.at("releases")) {
@@ -109,7 +132,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                     try {
                         std::string coverUrl = "https://coverartarchive.org/release-group/" + group_id + "/front-500";
 
-                        fetch(coverUrl, abort, 8);
+                        fetch(coverUrl, g_abort, 8);
 
                         FB2K_console_print("Release-group cover retrieved: ", title.c_str());
 
@@ -117,6 +140,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                         return coverUrl;
 
                     } catch (const std::exception& e) {
+                        if (g_abort.is_aborting()) { definitive = false; return ""; }
                         std::string message = e.what();
 
                         if (message.find("404") == std::string::npos) {
@@ -128,14 +152,15 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                 }
             }
             FB2K_console_print("Candidate: ", title.c_str(), " | ", date.c_str(), " | ", id.c_str());
-            abort.sleep(1.0);
+            g_abort.sleep(1.0);
             try {
                 std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
-                fetch(coverUrl, abort, 8);
+                fetch(coverUrl, g_abort, 8);
                 FB2K_console_print("Cover retrieved for: ", title.c_str());
                 definitive = true;
                 return coverUrl;
             } catch (const std::exception& e) {
+                if (g_abort.is_aborting()) { definitive = false; return ""; }
                 std::string message = e.what();
                 if (message.find("404") == std::string::npos) {
                     FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
@@ -145,6 +170,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
             }   
         }
     } catch (const std::exception& e) {
+        if (g_abort.is_aborting()) { definitive = false; return ""; }
         clean = false;
         FB2K_console_print("Cover request failed: ", e.what());
     }
@@ -153,15 +179,15 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
 }
 
 void cover_cache_load(std::unordered_map<std::string, std::string>& out) {
+    abort_callback_impl& g_abort = abort_object();
     try{
         file::ptr f;
-        abort_callback_dummy abort;
-        if (!filesystem::g_exists(cache_file(), abort)) {
+        if (!filesystem::g_exists(cache_file(), g_abort)) {
             return;
         }
-        filesystem::g_open_read(f, cache_file(), abort);
+        filesystem::g_open_read(f, cache_file(), g_abort);
         pfc::string8 text;
-        f->read_string_raw(text, abort);
+        f->read_string_raw(text, g_abort);
         auto data = nlohmann::json::parse(text.c_str());
         for (auto& [key, value] : data.items()) {
             if (value.is_string() && !value.get<std::string>().empty()) {
@@ -175,10 +201,10 @@ void cover_cache_load(std::unordered_map<std::string, std::string>& out) {
 }
 
 void cover_cache_save(const std::unordered_map<std::string, std::string>& cache) {
+    abort_callback_impl& g_abort = abort_object();
     try {
-        abort_callback_dummy abort;
-        if (!filesystem::g_exists(cache_dir(), abort)) {
-            filesystem::g_create_directory(cache_dir(), abort);
+        if (!filesystem::g_exists(cache_dir(), g_abort)) {
+            filesystem::g_create_directory(cache_dir(), g_abort);
         }
         std::unordered_map<std::string, std::string> found;
         for (const auto& [key, value] : cache) {
@@ -188,11 +214,11 @@ void cover_cache_save(const std::unordered_map<std::string, std::string>& cache)
         std::string text = j.dump(2);
         file::ptr f;
         std::string tmp = std::string(cache_file().c_str()) + ".tmp";
-        filesystem::g_open_write_new(f, tmp.c_str(), abort);
-        f->write_object(text.data(), text.size(), abort);
+        filesystem::g_open_write_new(f, tmp.c_str(), g_abort);
+        f->write_object(text.data(), text.size(), g_abort);
         f.release();
-        if (filesystem::g_exists(cache_file(), abort)) filesystem::g_remove(cache_file(), abort);
-        filesystem::g_move(tmp.c_str(), cache_file(), abort);
+        if (filesystem::g_exists(cache_file(), g_abort)) filesystem::g_remove(cache_file(), g_abort);
+        filesystem::g_move(tmp.c_str(), cache_file(), g_abort);
     } catch(const std::exception& e) {
         FB2K_console_print("Could not save covers cache: ", e.what());
     }
