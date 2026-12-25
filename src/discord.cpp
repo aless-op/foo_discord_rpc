@@ -7,6 +7,7 @@
 #include <format>
 #include <cctype>
 #include <chrono>
+#include <cstring>
 #include "cover.h"
 
 namespace {

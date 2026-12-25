@@ -1,7 +1,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <SDK/foobar2000.h>
-#include <SDK/app_close_blocker.h>
 #include "discord_rpc.h"
 #include "cover.h"
 
@@ -41,13 +40,22 @@ void show_track(metadb_handle_ptr track, double position) {
     std::string albumCopy = album.c_str();
     std::string mbidCopy = mbid.c_str();
     std::string groupCopy = group_mbid.c_str();
+    if (groupCopy.empty() && mbidCopy.empty() && (artistCopy.empty() || albumCopy.empty())) {
+        send_presence(track, position);
+        return;
+    }
     if (!cache_loaded) {
         cache_loaded = true;
         cover_cache_load(cover_cache);
     }
-    std::string key = groupCopy.empty() ? (mbidCopy.empty() ? artistCopy + "\n" + albumCopy : "mbid:" + mbidCopy) : "group:" + groupCopy; 
+    std::string key;
+    if (!artistCopy.empty() && !albumCopy.empty()) key = artistCopy + "\n" + albumCopy;
+    else if (!groupCopy.empty()) key = "group:" + groupCopy;
+    else if (!mbidCopy.empty()) key = "mbid:" + mbidCopy;
+    else { send_presence(track, position); return; }
     if (key != last_key) {
         last_key = key;
+        pending.clear();
         current_generation = cover_new_generation();
     }
     auto it = cover_cache.find(key);
@@ -58,19 +66,26 @@ void show_track(metadb_handle_ptr track, double position) {
         send_presence(track, position);
         if (pending.count(key)) return;
         pending.insert(key);
-        fb2k::splitTask([mbidCopy, groupCopy, artistCopy, albumCopy, track, key, generation = current_generation] {
+        fb2k::splitTask([mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation] {
             bool definitive = false;
             std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive, generation);
-            fb2k::inMainThread([track, cover, key, definitive] {
-                pending.erase(key);
-                if (definitive) cover_cache[key] = cover;
-                if (definitive && !cover.empty()) cover_cache_save(cover_cache);
+            fb2k::inMainThread([cover, key, definitive, generation] {
+                if (generation == current_generation) {
+                    pending.erase(key);
+                }
+                if (definitive) {
+                    cover_cache[key] = cover;
+                    if (!cover.empty()) {
+                        cover_cache_save(cover_cache);
+                    }
+                }
+                if (key != last_key) return;
                 metadb_handle_ptr now;
                 auto pc = playback_control::get();
-                if (!pc->get_now_playing(now) || now != track || pc->is_paused() || cover.empty()) {
+                if (!pc->get_now_playing(now) || pc->is_paused() || cover.empty()) {
                     return;
                 }
-                send_presence(track, pc->playback_get_position(), cover.c_str());
+                send_presence(now, pc->playback_get_position(), cover.c_str());
             });
         });
     }

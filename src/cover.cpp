@@ -58,6 +58,31 @@ namespace {
         }
         return true;
     }
+
+    std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0) {
+        abort.check();
+        for (int attempt = 1; ; attempt++) {
+            try {
+                if (is_stale(generation)) throw std::runtime_error("stale");
+                auto request = http_client::get()->create_request("GET");
+                request->add_header("User-Agent", "foo_discord_rpc/0.1 (https://github.com/aless-op/foo_discord_rpc)");
+                file::ptr reply = request->run(url.c_str(), abort);
+                pfc::string8 text;
+                reply->read_string_raw(text, abort);
+                return std::string(text.c_str());
+            } catch (const std::exception& e) {
+                if (abort.is_aborting() || is_stale(generation)) {
+                    FB2K_console_print("Lookup stopped: ", abort.is_aborting() ? "aborted" : "stale");
+                    throw;
+                }
+                if (attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
+                    throw;
+                }
+                FB2K_console_print("Request failed, retrying (", e.what(), "): ", url.c_str());
+                abort.sleep((std::min)(2.0 * attempt, 10.0));
+            }
+        }
+    }
 }
 
 void cover_shutdown() {
@@ -65,28 +90,6 @@ void cover_shutdown() {
     ULONGLONG deadline = GetTickCount64() + 3000;
     while (g_running > 0 && GetTickCount64() < deadline) {
         Sleep(20);
-    }
-}
-
-std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0) {
-    if (abort.is_aborting()) throw;
-    for (int attempt = 1; ; attempt++) {
-        try {
-            if (is_stale(generation)) throw std::runtime_error("stale");
-            auto request = http_client::get()->create_request("GET");
-            request->add_header("User-Agent", "foo_discord_rpc/0.1 (https://github.com/aless-op/foo_discord_rpc)");
-            file::ptr reply = request->run(url.c_str(), abort);
-            pfc::string8 text;
-            reply->read_string_raw(text, abort);
-            return std::string(text.c_str());
-        } catch (const std::exception& e) {
-            if (abort.is_aborting()) throw;
-            if (attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
-                throw;
-            }
-            FB2K_console_print("Request failed, retrying (", e.what(), "): ", url.c_str());
-            abort.sleep((std::min)(2.0 * attempt, 10.0));
-        }
     }
 }
 
