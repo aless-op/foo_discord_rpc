@@ -248,7 +248,6 @@ void cover_cache_load(std::unordered_map<std::string, std::string>& out) {
             }
         }
     } catch(const std::exception& e) {
-        //TODO: Prevent the file from being completely overwritten after this error
         FB2K_console_print("Covers cache file missing or corrupted: ", e.what());
     }
 }
