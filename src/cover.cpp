@@ -4,6 +4,7 @@
 #include <vector>
 #include <atomic>
 #include <stdexcept>
+#include <mutex>
 #include <SDK/foobar2000.h>
 #include <SDK/album_art.h>
 #include <SDK/http_client.h>
@@ -59,7 +60,7 @@ namespace {
         return true;
     }
 
-    std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0) {
+    std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0, const char* label = "request") {
         abort.check();
         for (int attempt = 1; ; attempt++) {
             try {
@@ -78,10 +79,27 @@ namespace {
                 if (attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
                     throw;
                 }
-                FB2K_console_print("Request failed, retrying (", e.what(), "): ", url.c_str());
-                abort.sleep((std::min)(2.0 * attempt, 10.0));
+                int wait = static_cast<int>((std::min)(2.0 * attempt, 10.0));
+                FB2K_console_print(label, ": attempt ", std::to_string(attempt).c_str(), "/", std::to_string(max_attempts).c_str(), " failed (", e.what(), "), retrying in ", std::to_string(wait).c_str(), "s");
+                abort.sleep(wait);
             }
         }
+    }
+
+    std::mutex g_artist_mutex;
+    std::unordered_map<std::string, std::string> g_artist_ids;
+
+    std::string find_artist_id(const std::string& artist, abort_callback& abort, uint64_t generation) {
+        std::string query = "alias:\"" + artist + "\" OR artist:\"" + artist + "\"";
+        std::string url = "https://musicbrainz.org/ws/2/artist/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
+        std::string body = fetch(url, abort, 5, generation, "artist lookup");
+        auto data = nlohmann::json::parse(body);
+        for (const auto& item : data.at("artists")) {
+            if (item.value("score", 0) >= 90) {
+                return item.value("id", "");
+            }
+        }
+        return "";
     }
 }
 
@@ -110,7 +128,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         for (const auto& candidate : candidates) {
             if (cancelled()) { definitive = false; return ""; }
             try {
-                fetch(candidate, g_abort, 8, generation);
+                fetch(candidate, g_abort, 8, generation, "cover");
                 definitive = true;
                 return candidate;
             } catch (const std::exception& e) {
@@ -127,11 +145,37 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         return "";
     }
     try {
-        std::string query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
+        std::string known_id;
+        {
+            std::lock_guard<std::mutex> lock(g_artist_mutex);
+            auto it = g_artist_ids.find(artist);
+            if (it != g_artist_ids.end()) known_id = it->second;
+        }
+        std::string query;
+        if (known_id.empty()) {
+            query = "release:\"" + std::string(album) + "\" AND artist:\"" + std::string(artist) + "\"";
+        } else {
+            query = "release:\"" + std::string(album) + "\" AND arid:" + known_id;
+        }
+
         std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
-        std::string body = fetch(url, g_abort, 5, generation);
+        std::string body = fetch(url, g_abort, 5, generation, "release search");
         std::set<std::string> tried_groups;
         auto data = nlohmann::json::parse(body);
+        if (data.at("releases").empty() && known_id.empty()) {
+            g_abort.sleep(1.0);
+            std::string artist_id = find_artist_id(artist, g_abort, generation);
+            if (!artist_id.empty()) {
+                {
+                    std::lock_guard<std::mutex> lock(g_artist_mutex);
+                    g_artist_ids[artist] = artist_id;
+                }
+                g_abort.sleep(1.0);
+                std::string query2 = "release:\"" + std::string(album) + "\" AND arid:" + artist_id;
+                std::string url2 = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query2.c_str()) + "&fmt=json&limit=5";
+                data = nlohmann::json::parse(fetch(url2, g_abort, 5, generation, "release search"));
+            }
+        }
         for (const auto& item : data.at("releases")) {
             if (cancelled()) { definitive = false; return ""; }
             std::string id = item.value("id", "");
@@ -139,22 +183,16 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
             std::string date = item.value("date", "");
             if (item.contains("release-group")) {
                 std::string group_id = item["release-group"].value("id", "");
-
                 if (!group_id.empty() && tried_groups.insert(group_id).second) {
                     try {
                         std::string coverUrl = "https://coverartarchive.org/release-group/" + group_id + "/front-500";
-
-                        fetch(coverUrl, g_abort, 8, generation);
-
+                        fetch(coverUrl, g_abort, 8, generation, "cover");
                         FB2K_console_print("Release-group cover retrieved: ", title.c_str());
-
                         definitive = true;
                         return coverUrl;
-
                     } catch (const std::exception& e) {
                         if (cancelled()) { definitive = false; return ""; }
                         std::string message = e.what();
-
                         if (message.find("404") == std::string::npos) {
                             FB2K_console_print("Release-group cover request failed: ", e.what());
                             clean = false;
@@ -163,11 +201,10 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                     }
                 }
             }
-            FB2K_console_print("Candidate: ", title.c_str(), " | ", date.c_str(), " | ", id.c_str());
             g_abort.sleep(1.0);
             try {
                 std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
-                fetch(coverUrl, g_abort, 8, generation);
+                fetch(coverUrl, g_abort, 8, generation, "cover");
                 FB2K_console_print("Cover retrieved for: ", title.c_str());
                 definitive = true;
                 return coverUrl;

@@ -10,6 +10,8 @@ std::unordered_map<std::string, std::string> cover_cache;
 std::unordered_set<std::string> pending;
 bool cache_loaded = false;
 
+constexpr const char* key_separator = " \xC2\xA6 ";
+
 std::string last_key;
 uint64_t current_generation = 0;
 
@@ -49,10 +51,16 @@ void show_track(metadb_handle_ptr track, double position) {
         cover_cache_load(cover_cache);
     }
     std::string key;
-    if (!artistCopy.empty() && !albumCopy.empty()) key = artistCopy + "\n" + albumCopy;
-    else if (!groupCopy.empty()) key = "group:" + groupCopy;
-    else if (!mbidCopy.empty()) key = "mbid:" + mbidCopy;
-    else { send_presence(track, position); return; }
+    if (!artistCopy.empty() && !albumCopy.empty()) {
+        key = artistCopy + key_separator + albumCopy;
+    } else if (!groupCopy.empty()) {
+        key = "group:" + groupCopy;
+    } else if (!mbidCopy.empty()) {
+        key = "mbid:" + mbidCopy;
+    } else {
+        send_presence(track, position);
+        return;
+    }
     if (key != last_key) {
         last_key = key;
         pending.clear();
