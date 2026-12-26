@@ -60,6 +60,22 @@ namespace {
         return true;
     }
 
+    std::string normalize(const std::string& text) {
+        std::string result;
+        int depth = 0;
+        std::string t = text;
+        if (t.ends_with(" - Single")) t.resize(t.size() - 9);
+        if (t.ends_with(" - EP")) t.resize(t.size() - 5);
+        for (unsigned char c : t) {
+            if (c == '(' || c == '[') { depth++; continue; }
+            if (c == ')' || c == ']') { if (depth > 0) depth--; continue; }
+            if (depth > 0) continue;
+            if (c >= 0x80) result += static_cast<char>(c);
+            else if (std::isalnum(c)) result += static_cast<char>(std::tolower(c));
+        }
+        return result;
+    }
+
     std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0, const char* label = "request") {
         abort.check();
         for (int attempt = 1; ; attempt++) {
@@ -84,6 +100,26 @@ namespace {
                 abort.sleep(wait);
             }
         }
+    }
+
+
+    std::string find_itunes_cover(const std::string& artist, const std::string& album, abort_callback& abort, uint64_t generation) {
+        std::string want_artist = normalize(artist);
+        std::string want_album = normalize(album);
+        if (want_artist.empty() || want_album.empty()) return "";
+        std::string term = artist + " " + album;
+        std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=10";
+        auto data = nlohmann::json::parse(fetch(url, abort, 3, generation, "iTunes search"));
+        for (const auto& item : data.at("results")) {
+            if (normalize(item.value("artistName", "")) != want_artist) continue;
+            if (normalize(item.value("collectionName", "")) != want_album) continue;
+            std::string art = item.value("artworkUrl100", "");
+            size_t pos = art.find("100x100");
+            if (pos == std::string::npos) continue;
+            art.replace(pos, 7, "600x600");
+            return art;
+        }
+        return "";
     }
 
     std::mutex g_artist_mutex;
@@ -143,6 +179,21 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         }
         definitive = true;
         return "";
+    }
+    bool itunes_failed = false;
+    if (!cancelled() && artist[0] != '\0' && album[0] != '\0') {
+        try {
+            std::string art = find_itunes_cover(artist, album, g_abort, generation);
+            if (!art.empty() && art.size() <= 256) {
+                FB2K_console_print("iTunes cover found");
+                definitive = true;
+                return art;
+            }
+        } catch (const std::exception& e) {
+            if (cancelled()) { definitive = false; return ""; }
+            FB2K_console_print("iTunes lookup failed: ", e.what());
+            itunes_failed = true;
+        }
     }
     try {
         std::string known_id;
@@ -223,7 +274,7 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         clean = false;
         FB2K_console_print("Cover request failed: ", e.what());
     }
-    definitive = clean;
+    definitive = clean && !itunes_failed;
     return "";
 }
 
