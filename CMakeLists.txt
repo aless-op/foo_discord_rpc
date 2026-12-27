@@ -21,6 +21,7 @@ add_library(foo_discord_rpc SHARED
     src/playback.cpp
     src/discord.cpp
     src/cover.cpp
+    src/image_hash.cpp
 )
 
 target_include_directories(foo_discord_rpc PRIVATE
@@ -30,6 +31,7 @@ target_include_directories(foo_discord_rpc PRIVATE
     "${DISCORD_SDK_PATH}/include"
     "${CMAKE_SOURCE_DIR}/include"
     "${CMAKE_SOURCE_DIR}/external/nlohmann_json"
+    "${CMAKE_SOURCE_DIR}/external/stb"
 )
 
 target_link_libraries(foo_discord_rpc PRIVATE

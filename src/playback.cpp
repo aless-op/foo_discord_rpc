@@ -3,6 +3,7 @@
 #include <SDK/foobar2000.h>
 #include "discord_rpc.h"
 #include "cover.h"
+#include "image_hash.h"
 
 namespace {
 
@@ -74,9 +75,11 @@ void show_track(metadb_handle_ptr track, double position) {
         send_presence(track, position);
         if (pending.count(key)) return;
         pending.insert(key);
-        fb2k::splitTask([mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation] {
+        fb2k::splitTask([track, mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation] {
+            uint64_t embedded = 0;
+            bool has_embedded = embedded_hash(track, embedded);
             bool definitive = false;
-            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive, generation);
+            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive, generation, has_embedded, embedded);
             fb2k::inMainThread([cover, key, definitive, generation] {
                 if (generation == current_generation) {
                     pending.erase(key);
@@ -115,7 +118,6 @@ public:
 
     void on_playback_stop(play_control::t_stop_reason p_reason) override {
         if (p_reason != play_control::stop_reason_starting_another) {
-            FB2K_console_print("Playback stopped");
             discord_clear();
         }
     }
@@ -132,10 +134,8 @@ public:
 
     void on_playback_pause(bool p_state) override {
         if (p_state) {
-            FB2K_console_print("Playback paused");
             discord_clear();
         } else {
-            FB2K_console_print("Playback resumed");
             metadb_handle_ptr track;
             auto pc = playback_control::get();
             if (pc->get_now_playing(track)) {

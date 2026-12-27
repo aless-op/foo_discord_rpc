@@ -132,7 +132,6 @@ void discord_update(const char* title, const char* display_title, const char* ar
 
     client->UpdateRichPresence(activity, [](discordpp::ClientResult result) {
         if (result.Successful()) {
-            FB2K_console_print("Discord RPC updated");
         } else {
             FB2K_console_print("Discord RPC error: ", result.ToString().c_str());
             if (client) {
@@ -145,6 +144,5 @@ void discord_update(const char* title, const char* display_title, const char* ar
 void discord_clear() {
     if (client) {
         client->ClearRichPresence();
-        FB2K_console_print("Discord RPC cleared");
     }
 }

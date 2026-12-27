@@ -10,6 +10,7 @@
 #include <SDK/http_client.h>
 #include <nlohmann/json.hpp>
 #include "cover.h"
+#include "image_hash.h"
 
 namespace {
     abort_callback_impl& abort_object() {
@@ -76,33 +77,7 @@ namespace {
         return result;
     }
 
-    std::string fetch(const std::string& url, abort_callback& abort, int max_attempts = 5, uint64_t generation = 0, const char* label = "request") {
-        abort.check();
-        for (int attempt = 1; ; attempt++) {
-            try {
-                if (is_stale(generation)) throw std::runtime_error("stale");
-                auto request = http_client::get()->create_request("GET");
-                request->add_header("User-Agent", "foo_discord_rpc/0.1 (https://github.com/aless-op/foo_discord_rpc)");
-                file::ptr reply = request->run(url.c_str(), abort);
-                pfc::string8 text;
-                reply->read_string_raw(text, abort);
-                return std::string(text.c_str());
-            } catch (const std::exception& e) {
-                if (abort.is_aborting() || is_stale(generation)) {
-                    FB2K_console_print("Lookup stopped: ", abort.is_aborting() ? "aborted" : "stale");
-                    throw;
-                }
-                if (attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
-                    throw;
-                }
-                int wait = static_cast<int>((std::min)(2.0 * attempt, 10.0));
-                FB2K_console_print(label, ": attempt ", std::to_string(attempt).c_str(), "/", std::to_string(max_attempts).c_str(), " failed (", e.what(), "), retrying in ", std::to_string(wait).c_str(), "s");
-                abort.sleep(wait);
-            }
-        }
-    }
-
-    std::string find_itunes_cover(const std::string& artist, const std::string& album, abort_callback& abort, uint64_t generation) {
+    std::string find_itunes_cover(const std::string& artist, const std::string& album, abort_callback& abort, uint64_t generation, bool has_embedded, uint64_t embedded) {
         std::string want_artist = normalize(artist);
         std::string want_album = normalize(album);
         if (want_artist.empty() || want_album.empty()) return "";
@@ -114,16 +89,27 @@ namespace {
         const char* stores[] = { "", "&country=JP&lang=ja_jp" };
         for (const char* store : stores) {
             if (store[0] != '\0' && !non_ascii) continue;
-            std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=10" + store;
-            FB2K_console_print("iTunes search: ", url.c_str());
+            std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=8" + store;
             auto data = nlohmann::json::parse(fetch(url, abort, 3, generation, "iTunes search"));
+            int checked = 0;
             for (const auto& item : data.at("results")) {
-                FB2K_console_print("iTunes result: ", item.value("artistName", "").c_str(), " | ", item.value("collectionName", "").c_str());
-                if (normalize(item.value("artistName", "")) != want_artist) continue;
-                if (normalize(item.value("collectionName", "")) != want_album) continue;
                 std::string art = item.value("artworkUrl100", "");
                 size_t pos = art.find("100x100");
                 if (pos == std::string::npos) continue;
+                bool accept = false;
+                if (has_embedded) {
+                    if (checked++ >= 5) break;
+                    uint64_t other = 0;
+                    if (url_hash(art, abort, other, 3, generation)) {
+                        int d = hash_distance(embedded, other);
+                        FB2K_console_print("iTunes candidate distance: ", std::to_string(d).c_str());
+                        accept = d <= hash_match_threshold;
+                    }
+                } else {
+                    accept = normalize(item.value("artistName", "")) == want_artist
+                        && normalize(item.value("collectionName", "")) == want_album;
+                }
+                if (!accept) continue;
                 art.replace(pos, 7, "600x600");
                 return art;
             }
@@ -135,16 +121,26 @@ namespace {
     std::unordered_map<std::string, std::string> g_artist_ids;
 
     std::string find_artist_id(const std::string& artist, abort_callback& abort, uint64_t generation) {
-        std::string query = "alias:\"" + artist + "\" OR artist:\"" + artist + "\"";
-        std::string url = "https://musicbrainz.org/ws/2/artist/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
-        std::string body = fetch(url, abort, 5, generation, "artist lookup");
-        auto data = nlohmann::json::parse(body);
-        for (const auto& item : data.at("artists")) {
-            if (item.value("score", 0) >= 90) {
-                return item.value("id", "");
+            std::string query = "alias:\"" + artist + "\" OR artist:\"" + artist + "\"";
+            std::string url = "https://musicbrainz.org/ws/2/artist/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
+            std::string body = fetch(url, abort, 5, generation, "artist lookup");
+            auto data = nlohmann::json::parse(body);
+            for (const auto& item : data.at("artists")) {
+                if (item.value("score", 0) >= 90) {
+                    return item.value("id", "");
+                }
             }
+            return "";
         }
-        return "";
+
+    bool cover_matches(const std::string& url, bool has_embedded, uint64_t embedded, abort_callback& abort, uint64_t generation) {
+        std::string body = fetch(url, abort, 8, generation, "cover");
+        if (!has_embedded) return true;
+        uint64_t other = 0;
+        if (!image_hash(body.data(), body.size(), other)) return false;
+        int d = hash_distance(embedded, other);
+        FB2K_console_print("MusicBrainz cover distance: ", std::to_string(d).c_str());
+        return d <= hash_match_threshold;
     }
 }
 
@@ -156,7 +152,34 @@ void cover_shutdown() {
     }
 }
 
-std::string find_cover(const char* mbid, const char* group_mbid, const char* artist, const char* album, bool& definitive, uint64_t generation) {
+std::string fetch(const std::string& url, abort_callback& abort, int max_attempts, uint64_t generation, const char* label) {
+    abort.check();
+    for (int attempt = 1; ; attempt++) {
+        try {
+            if (is_stale(generation)) throw std::runtime_error("stale");
+            auto request = http_client::get()->create_request("GET");
+            request->add_header("User-Agent", "foo_discord_rpc/0.1 (https://github.com/aless-op/foo_discord_rpc)");
+            file::ptr reply = request->run(url.c_str(), abort);
+            std::string result;
+            char buffer[8192];
+            for (;;) {
+                size_t n = reply->read(buffer, sizeof(buffer), abort);
+                if (n == 0) break;
+                result.append(buffer, n);
+            }
+            return result;
+        } catch (const std::exception& e) {
+            if (abort.is_aborting() || is_stale(generation) || attempt >= max_attempts || std::string(e.what()).find("404") != std::string::npos) {
+                throw;
+            }
+            int wait = static_cast<int>((std::min)(2.0 * attempt, 10.0));
+            FB2K_console_print(label, ": attempt ", std::to_string(attempt).c_str(), "/", std::to_string(max_attempts).c_str(), " failed (", e.what(), "), retrying in ", std::to_string(wait).c_str(), "s");
+            abort.sleep(wait);
+        }
+    }
+}
+
+std::string find_cover(const char* mbid, const char* group_mbid, const char* artist, const char* album, bool& definitive, uint64_t generation, bool has_embedded, uint64_t embedded) {
     RunningGuard guard;
     abort_callback_impl& g_abort = abort_object();
     auto cancelled = [&] { return g_abort.is_aborting() || is_stale(generation); };
@@ -173,9 +196,10 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
         for (const auto& candidate : candidates) {
             if (cancelled()) { definitive = false; return ""; }
             try {
-                fetch(candidate, g_abort, 8, generation, "cover");
-                definitive = true;
-                return candidate;
+                if (cover_matches(candidate, has_embedded, embedded, g_abort, generation)) {
+                    definitive = true;
+                    return candidate;
+                }
             } catch (const std::exception& e) {
                 if (cancelled()) { definitive = false; return ""; }
                 std::string message = e.what();
@@ -186,15 +210,16 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                 }
             }
         }
-        definitive = true;
-        return "";
+        if (!has_embedded) {
+            definitive = true;
+            return "";
+        }
     }
     bool itunes_failed = false;
     if (!cancelled() && artist[0] != '\0' && album[0] != '\0') {
         try {
-            std::string art = find_itunes_cover(artist, album, g_abort, generation);
+            std::string art = find_itunes_cover(artist, album, g_abort, generation, has_embedded, embedded);
             if (!art.empty() && art.size() <= 256) {
-                FB2K_console_print("iTunes cover found");
                 definitive = true;
                 return art;
             }
@@ -246,10 +271,10 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
                 if (!group_id.empty() && tried_groups.insert(group_id).second) {
                     try {
                         std::string coverUrl = "https://coverartarchive.org/release-group/" + group_id + "/front-500";
-                        fetch(coverUrl, g_abort, 8, generation, "cover");
-                        FB2K_console_print("Release-group cover retrieved: ", title.c_str());
-                        definitive = true;
-                        return coverUrl;
+                        if (cover_matches(coverUrl, has_embedded, embedded, g_abort, generation)) {
+                            definitive = true;
+                            return coverUrl;
+                        }
                     } catch (const std::exception& e) {
                         if (cancelled()) { definitive = false; return ""; }
                         std::string message = e.what();
@@ -264,10 +289,10 @@ std::string find_cover(const char* mbid, const char* group_mbid, const char* art
             g_abort.sleep(1.0);
             try {
                 std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
-                fetch(coverUrl, g_abort, 8, generation, "cover");
-                FB2K_console_print("Cover retrieved for: ", title.c_str());
-                definitive = true;
-                return coverUrl;
+                if (cover_matches(coverUrl, has_embedded, embedded, g_abort, generation)) {
+                    definitive = true;
+                    return coverUrl;
+                }
             } catch (const std::exception& e) {
                 if (cancelled()) { definitive = false; return ""; }
                 std::string message = e.what();
