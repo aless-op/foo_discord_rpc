@@ -29,7 +29,7 @@ The project uses the following external dependencies:
 | [Discord Social SDK](https://discord.com/developers/social-sdk) | Discord integration |
 | [Windows Template Library (WTL)](https://wtl.sourceforge.io/) | Windows UI and ATL helper functionality used by the foobar2000 SDK |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON parsing and serialization |
-| [stb_image](https://github.com/nothings/stb) | JPEG/PNG cover decodification to compare them |
+| [stb_image](https://github.com/nothings/stb) | JPEG/PNG cover decoding to compare them |
 
 ## Building
 External dependencies are not included in this repository. They must be obtained separately and placed in the `external/` directory.
