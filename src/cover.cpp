@@ -102,22 +102,31 @@ namespace {
         }
     }
 
-
     std::string find_itunes_cover(const std::string& artist, const std::string& album, abort_callback& abort, uint64_t generation) {
         std::string want_artist = normalize(artist);
         std::string want_album = normalize(album);
         if (want_artist.empty() || want_album.empty()) return "";
         std::string term = artist + " " + album;
-        std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=10";
-        auto data = nlohmann::json::parse(fetch(url, abort, 3, generation, "iTunes search"));
-        for (const auto& item : data.at("results")) {
-            if (normalize(item.value("artistName", "")) != want_artist) continue;
-            if (normalize(item.value("collectionName", "")) != want_album) continue;
-            std::string art = item.value("artworkUrl100", "");
-            size_t pos = art.find("100x100");
-            if (pos == std::string::npos) continue;
-            art.replace(pos, 7, "600x600");
-            return art;
+        bool non_ascii = false;
+        for (unsigned char c : artist + album) {
+            if (c >= 0x80) non_ascii = true;
+        }
+        const char* stores[] = { "", "&country=JP&lang=ja_jp" };
+        for (const char* store : stores) {
+            if (store[0] != '\0' && !non_ascii) continue;
+            std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=10" + store;
+            FB2K_console_print("iTunes search: ", url.c_str());
+            auto data = nlohmann::json::parse(fetch(url, abort, 3, generation, "iTunes search"));
+            for (const auto& item : data.at("results")) {
+                FB2K_console_print("iTunes result: ", item.value("artistName", "").c_str(), " | ", item.value("collectionName", "").c_str());
+                if (normalize(item.value("artistName", "")) != want_artist) continue;
+                if (normalize(item.value("collectionName", "")) != want_album) continue;
+                std::string art = item.value("artworkUrl100", "");
+                size_t pos = art.find("100x100");
+                if (pos == std::string::npos) continue;
+                art.replace(pos, 7, "600x600");
+                return art;
+            }
         }
         return "";
     }
