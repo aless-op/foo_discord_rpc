@@ -5,18 +5,20 @@
 #include "cover.h"
 #include "image_hash.h"
 
-namespace {
+namespace
+{
 
-std::unordered_map<std::string, std::string> cover_cache;
-std::unordered_set<std::string> pending;
-bool cache_loaded = false;
+    std::unordered_map<std::string, std::string> cover_cache;
+    std::unordered_set<std::string> pending;
+    bool cache_loaded = false;
 
-constexpr const char* key_separator = " \xC2\xA6 ";
+    constexpr const char *key_separator = " \xC2\xA6 ";
 
-std::string last_key;
-uint64_t current_generation = 0;
+    std::string last_key;
+    uint64_t current_generation = 0;
 
-pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
+    pfc::string8 format_track(metadb_handle_ptr track, const char *pattern)
+    {
         titleformat_object::ptr script;
         titleformat_compiler::get()->compile_safe(script, pattern);
 
@@ -24,58 +26,75 @@ pfc::string8 format_track(metadb_handle_ptr track, const char* pattern) {
         track->format_title(nullptr, text, script, nullptr);
 
         return text;
-}
+    }
 
-void send_presence(metadb_handle_ptr track, double position, const char* cover = "") {
-    pfc::string8 title = format_track(track, "$meta(title)");
-    pfc::string8 display_title = format_track(track, "$if2($meta(title),%filename%)");
-    pfc::string8 artist = format_track(track, "$meta(artist)");
-    pfc::string8 album = format_track(track, "$meta(album)");
-    discord_update(title.c_str(), display_title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position, cover);
-}
+    void send_presence(metadb_handle_ptr track, double position, const char *cover = "")
+    {
+        pfc::string8 title = format_track(track, "$meta(title)");
+        pfc::string8 display_title = format_track(track, "$if2($meta(title),%filename%)");
+        pfc::string8 artist = format_track(track, "$meta(artist)");
+        pfc::string8 album = format_track(track, "$meta(album)");
+        discord_update(title.c_str(), display_title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position, cover);
+    }
 
-void show_track(metadb_handle_ptr track, double position) {
-    pfc::string8 artist = format_track(track, "$meta(artist)");
-    pfc::string8 album = format_track(track, "$meta(album)");
-    pfc::string8 mbid = format_track(track, "$meta(musicbrainz_albumid)");
-    pfc::string8 group_mbid = format_track(track, "$meta(musicbrainz_releasegroupid)");
-    std::string artistCopy = artist.c_str();
-    std::string albumCopy = album.c_str();
-    std::string mbidCopy = mbid.c_str();
-    std::string groupCopy = group_mbid.c_str();
-    if (groupCopy.empty() && mbidCopy.empty() && (artistCopy.empty() || albumCopy.empty())) {
-        send_presence(track, position);
-        return;
-    }
-    if (!cache_loaded) {
-        cache_loaded = true;
-        cover_cache_load(cover_cache);
-    }
-    std::string key;
-    if (!artistCopy.empty() && !albumCopy.empty()) {
-        key = artistCopy + key_separator + albumCopy;
-    } else if (!groupCopy.empty()) {
-        key = "group:" + groupCopy;
-    } else if (!mbidCopy.empty()) {
-        key = "mbid:" + mbidCopy;
-    } else {
-        send_presence(track, position);
-        return;
-    }
-    if (key != last_key) {
-        last_key = key;
-        pending.clear();
-        current_generation = cover_new_generation();
-    }
-    auto it = cover_cache.find(key);
-    if (it != cover_cache.end()) {
-        send_presence(track, position, it->second.c_str());
-        return;
-    } else {
-        send_presence(track, position);
-        if (pending.count(key)) return;
-        pending.insert(key);
-        fb2k::splitTask([track, mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation] {
+    void show_track(metadb_handle_ptr track, double position)
+    {
+        pfc::string8 artist = format_track(track, "$meta(artist)");
+        pfc::string8 album = format_track(track, "$meta(album)");
+        pfc::string8 mbid = format_track(track, "$meta(musicbrainz_albumid)");
+        pfc::string8 group_mbid = format_track(track, "$meta(musicbrainz_releasegroupid)");
+        std::string artistCopy = artist.c_str();
+        std::string albumCopy = album.c_str();
+        std::string mbidCopy = mbid.c_str();
+        std::string groupCopy = group_mbid.c_str();
+        if (groupCopy.empty() && mbidCopy.empty() && (artistCopy.empty() || albumCopy.empty()))
+        {
+            send_presence(track, position);
+            return;
+        }
+        if (!cache_loaded)
+        {
+            cache_loaded = true;
+            cover_cache_load(cover_cache);
+        }
+        std::string key;
+        if (!artistCopy.empty() && !albumCopy.empty())
+        {
+            key = artistCopy + key_separator + albumCopy;
+        }
+        else if (!groupCopy.empty())
+        {
+            key = "group:" + groupCopy;
+        }
+        else if (!mbidCopy.empty())
+        {
+            key = "mbid:" + mbidCopy;
+        }
+        else
+        {
+            send_presence(track, position);
+            return;
+        }
+        if (key != last_key)
+        {
+            last_key = key;
+            pending.clear();
+            current_generation = cover_new_generation();
+        }
+        auto it = cover_cache.find(key);
+        if (it != cover_cache.end())
+        {
+            send_presence(track, position, it->second.c_str());
+            return;
+        }
+        else
+        {
+            send_presence(track, position);
+            if (pending.count(key))
+                return;
+            pending.insert(key);
+            fb2k::splitTask([track, mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation]
+                            {
             uint64_t embedded = 0;
             bool has_embedded = embedded_hash(track, embedded);
             bool definitive = false;
@@ -97,60 +116,73 @@ void show_track(metadb_handle_ptr track, double position) {
                     return;
                 }
                 send_presence(now, pc->playback_get_position(), cover.c_str());
-            });
-        });
-    }
-}
-
-class discord_playback : public play_callback_static {
-public:
-    unsigned get_flags() override {
-        return flag_on_playback_new_track | flag_on_playback_pause | flag_on_playback_stop | flag_on_playback_seek;
-    }
-
-    void on_playback_new_track(metadb_handle_ptr p_track) override {
-        auto pc = playback_control::get();
-        if (pc->is_paused()) return;
-        show_track(p_track, 0);
-    }
-
-    void on_playback_starting(play_control::t_track_command, bool) override {}
-
-    void on_playback_stop(play_control::t_stop_reason p_reason) override {
-        if (p_reason != play_control::stop_reason_starting_another) {
-            discord_clear();
+            }); });
         }
     }
 
-    void on_playback_seek(double seek) override {
-        metadb_handle_ptr track;
-        auto pc = playback_control::get();
-        if (pc->get_now_playing(track)) {
-            if (!pc->is_paused()) {
-                show_track(track, seek);
+    class discord_playback : public play_callback_static
+    {
+    public:
+        unsigned get_flags() override
+        {
+            return flag_on_playback_new_track | flag_on_playback_pause | flag_on_playback_stop | flag_on_playback_seek;
+        }
+
+        void on_playback_new_track(metadb_handle_ptr p_track) override
+        {
+            auto pc = playback_control::get();
+            if (pc->is_paused())
+                return;
+            show_track(p_track, 0);
+        }
+
+        void on_playback_starting(play_control::t_track_command, bool) override {}
+
+        void on_playback_stop(play_control::t_stop_reason p_reason) override
+        {
+            if (p_reason != play_control::stop_reason_starting_another)
+            {
+                discord_clear();
             }
         }
-    }
 
-    void on_playback_pause(bool p_state) override {
-        if (p_state) {
-            discord_clear();
-        } else {
+        void on_playback_seek(double seek) override
+        {
             metadb_handle_ptr track;
             auto pc = playback_control::get();
-            if (pc->get_now_playing(track)) {
-                show_track(track, pc->playback_get_position());
+            if (pc->get_now_playing(track))
+            {
+                if (!pc->is_paused())
+                {
+                    show_track(track, seek);
+                }
             }
         }
-    }
 
-    void on_playback_edited(metadb_handle_ptr) override {}
-    void on_playback_dynamic_info(const file_info&) override {}
-    void on_playback_dynamic_info_track(const file_info&) override {}
-    void on_playback_time(double) override {}
-    void on_volume_change(float) override {}
-};
+        void on_playback_pause(bool p_state) override
+        {
+            if (p_state)
+            {
+                discord_clear();
+            }
+            else
+            {
+                metadb_handle_ptr track;
+                auto pc = playback_control::get();
+                if (pc->get_now_playing(track))
+                {
+                    show_track(track, pc->playback_get_position());
+                }
+            }
+        }
 
-FB2K_SERVICE_FACTORY(discord_playback);
+        void on_playback_edited(metadb_handle_ptr) override {}
+        void on_playback_dynamic_info(const file_info &) override {}
+        void on_playback_dynamic_info_track(const file_info &) override {}
+        void on_playback_time(double) override {}
+        void on_volume_change(float) override {}
+    };
+
+    FB2K_SERVICE_FACTORY(discord_playback);
 
 }

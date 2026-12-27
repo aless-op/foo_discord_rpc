@@ -1,89 +1,115 @@
 #define DISCORDPP_IMPLEMENTATION
-#include "discordpp.h"
-#include "discord_rpc.h"
-#include <SDK/foobar2000.h>
-#include <memory>
-#include <string>
-#include <format>
 #include <cctype>
 #include <chrono>
 #include <cstring>
+#include <format>
+#include <memory>
+#include <string>
+#include <SDK/foobar2000.h>
+#include "discordpp.h"
 #include "cover.h"
 
-namespace {
+namespace
+{
     constexpr uint64_t application_id = 1579917545056632845;
     std::shared_ptr<discordpp::Client> client;
 
     UINT_PTR timer_id = 0;
-    void CALLBACK run_discord_callbacks(HWND, UINT, UINT_PTR, DWORD) {
+    void CALLBACK run_discord_callbacks(HWND, UINT, UINT_PTR, DWORD)
+    {
         discordpp::RunCallbacks();
     }
 
-    std::string url_encode(const char* text){
+    std::string url_encode(const char *text)
+    {
         std::string result;
-        for (const char* p = text; *p != '\0'; ++p) {
+        for (const char *p = text; *p != '\0'; ++p)
+        {
             unsigned char c = *p;
-            if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
+            {
                 result += c;
-            } else if (c == ' ') {
+            }
+            else if (c == ' ')
+            {
                 result += '+';
-            } else {
+            }
+            else
+            {
                 result += std::format("%{:02X}", c);
             }
         }
         return result;
     }
 
-    int char_count(const char* text) {
+    int char_count(const char *text)
+    {
         int count = 0;
-        for (const char* p = text; *p != '\0'; ++p) {
+        for (const char *p = text; *p != '\0'; ++p)
+        {
             unsigned char c = *p;
-            if ((c & 0xC0) != 0x80) {
+            if ((c & 0xC0) != 0x80)
+            {
                 count++;
             }
         }
         return count;
     }
 
-    constexpr const char* padding = "\xE2\x80\x8B";
-    std::string validate(const char* text, const char* fallback) {
+    constexpr const char *padding = "\xE2\x80\x8B";
+    std::string validate(const char *text, const char *fallback)
+    {
         int length = char_count(text);
-        if (length == 0) {
+        if (length == 0)
+        {
             return fallback;
-        } else if (length == 1) {
+        }
+        else if (length == 1)
+        {
             return std::string(text) + padding;
-        } else if (length > 128) {
+        }
+        else if (length > 128)
+        {
             int counter = 0;
-            for (size_t i = 0; text[i] != '\0'; ++i) {
+            for (size_t i = 0; text[i] != '\0'; ++i)
+            {
                 unsigned char c = text[i];
-                if ((c & 0xC0) != 0x80) {
-                    if (counter == 128) {
+                if ((c & 0xC0) != 0x80)
+                {
+                    if (counter == 128)
+                    {
                         return std::string(text, i);
                     }
                     counter++;
                 }
             }
             return text;
-        } else {
+        }
+        else
+        {
             return text;
         }
     }
 }
 
-void discord_start() {
+void discord_start()
+{
     client = std::make_shared<discordpp::Client>();
     client->SetApplicationId(application_id);
     timer_id = SetTimer(nullptr, 0, 100, run_discord_callbacks);
 }
 
-void discord_stop() {
+void discord_stop()
+{
     cover_shutdown();
     KillTimer(nullptr, timer_id);
     client.reset();
 }
 
-void discord_update(const char* title, const char* display_title, const char* artist, const char* album, double length, double position, const char* cover_url) {
-    if (!client) return;
+void discord_update(const char *title, const char *display_title, const char *artist, const char *album, double length, double position, const char *cover_url)
+{
+    if (!client)
+        return;
 
     bool has_title = char_count(title) > 0;
     bool has_artist = char_count(artist) > 0;
@@ -99,30 +125,38 @@ void discord_update(const char* title, const char* display_title, const char* ar
     activity.SetType(discordpp::ActivityTypes::Listening);
     activity.SetName("foobar2000");
     activity.SetDetails(validate(display_title, "Unknown title"));
-    if (has_title && has_artist && track_url.size() <= 256) {
+    if (has_title && has_artist && track_url.size() <= 256)
+    {
         activity.SetDetailsUrl(track_url);
     }
     activity.SetState(validate(artist, "Unknown artist"));
-    if (has_artist && artist_url.size() <= 256) {
-       activity.SetStateUrl(artist_url);
+    if (has_artist && artist_url.size() <= 256)
+    {
+        activity.SetStateUrl(artist_url);
     }
     activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::State);
-    
+
     discordpp::ActivityAssets assets;
-    if (cover_url[0] != '\0' && std::strlen(cover_url) <= 256) {
+    if (cover_url[0] != '\0' && std::strlen(cover_url) <= 256)
+    {
         assets.SetLargeImage(cover_url);
-    } else {
+    }
+    else
+    {
         assets.SetLargeImage("placeholder");
     }
-    if (has_album) {
+    if (has_album)
+    {
         assets.SetLargeText(validate(album, ""));
     }
-    if (has_album && has_artist && album_url.size() <= 256) {
-        assets.SetLargeUrl(album_url); 
+    if (has_album && has_artist && album_url.size() <= 256)
+    {
+        assets.SetLargeUrl(album_url);
     }
     activity.SetAssets(assets);
 
-    if (length > 0) {
+    if (length > 0)
+    {
         discordpp::ActivityTimestamps timestamps;
         auto start = now - static_cast<int64_t>(position * 1000);
         timestamps.SetStart(start);
@@ -130,19 +164,21 @@ void discord_update(const char* title, const char* display_title, const char* ar
         activity.SetTimestamps(timestamps);
     }
 
-    client->UpdateRichPresence(activity, [](discordpp::ClientResult result) {
+    client->UpdateRichPresence(activity, [](discordpp::ClientResult result)
+                               {
         if (result.Successful()) {
         } else {
             FB2K_console_print("Discord RPC error: ", result.ToString().c_str());
             if (client) {
                 client->ClearRichPresence();
             }
-        }
-    });
+        } });
 }
 
-void discord_clear() {
-    if (client) {
+void discord_clear()
+{
+    if (client)
+    {
         client->ClearRichPresence();
     }
 }

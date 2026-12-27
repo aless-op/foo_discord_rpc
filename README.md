@@ -8,12 +8,11 @@ A foobar2000 component for Discord Rich Presence integration using the Discord S
 - Track metadata representation (title, artist and album).
 - Playback state synchronization.
 - Album artwork retrieval using the [Cover Art Archive](https://coverartarchive.org/).
-### Planned
-- Customizable RPC fields.
 - Album artwork caching.
 - iTunes as an additional album artwork source.
 - Album artwork visual matching.
-
+### Planned
+- Customizable RPC fields.
 ## Requirements
 ### Runtime
 - Tested on foobar2000 2.26.3 (64-bit)
@@ -30,6 +29,7 @@ The project uses the following external dependencies:
 | [Discord Social SDK](https://discord.com/developers/social-sdk) | Discord integration |
 | [Windows Template Library (WTL)](https://wtl.sourceforge.io/) | Windows UI and ATL helper functionality used by the foobar2000 SDK |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON parsing and serialization |
+| [stb_image](https://github.com/nothings/stb) | JPEG/PNG cover decodification to compare them |
 
 ## Building
 External dependencies are not included in this repository. They must be obtained separately and placed in the `external/` directory.
@@ -47,7 +47,7 @@ These libraries only need to be built once, unless the SDK or build configuratio
 
 Obtaining the Discord Social SDK requires a Discord application created through the Discord Developer Portal. See the [C++ getting started guide](https://docs.discord.com/developers/discord-social-sdk/getting-started/using-c++) for instructions.
 
-WTL and nlohmann/json do not require separate compilation.
+WTL, nlohmann/json and stb_image do not require separate compilation.
 
 ### Compilation
 Configure and build the project using CMake:

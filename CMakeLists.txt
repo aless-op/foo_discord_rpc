@@ -11,10 +11,6 @@ set(FOOBAR_SDK_PATH "${CMAKE_SOURCE_DIR}/external/foobar2000_sdk" CACHE PATH "Pa
 set(WTL_PATH "${CMAKE_SOURCE_DIR}/external/WTL" CACHE PATH "Path to WTL")
 set(DISCORD_SDK_PATH "${CMAKE_SOURCE_DIR}/external/discord_social_sdk" CACHE PATH "Path to Discord Social SDK")
 
-if(NOT FOOBAR_SDK_PATH)
-    message(FATAL_ERROR "Set FOOBAR_SDK_PATH when configuring CMake")
-endif()
-
 add_library(foo_discord_rpc SHARED
     src/main.cpp
     src/initquit.cpp
@@ -24,14 +20,16 @@ add_library(foo_discord_rpc SHARED
     src/image_hash.cpp
 )
 
+target_link_options(foo_discord_rpc PRIVATE /INCLUDE:foobar2000_get_interface)
+
 target_include_directories(foo_discord_rpc PRIVATE
     "${FOOBAR_SDK_PATH}"
     "${FOOBAR_SDK_PATH}/foobar2000"
     "${WTL_PATH}/Include"
     "${DISCORD_SDK_PATH}/include"
-    "${CMAKE_SOURCE_DIR}/include"
     "${CMAKE_SOURCE_DIR}/external/nlohmann_json"
     "${CMAKE_SOURCE_DIR}/external/stb"
+    "${CMAKE_SOURCE_DIR}/include"
 )
 
 target_link_libraries(foo_discord_rpc PRIVATE
