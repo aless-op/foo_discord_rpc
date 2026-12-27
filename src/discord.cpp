@@ -8,6 +8,7 @@
 #include <SDK/foobar2000.h>
 #include "discordpp.h"
 #include "cover.h"
+#include "discord_rpc.h"
 
 namespace
 {
@@ -106,11 +107,17 @@ void discord_stop()
     client.reset();
 }
 
-void discord_update(const char *title, const char *display_title, const char *artist, const char *album, double length, double position, const char *cover_url)
+void discord_update(const PresenceInfo& info)
 {
     if (!client)
         return;
 
+    const char* title = info.title.c_str();
+    const char* artist = info.artist.c_str();
+    const char* album = info.album.c_str();
+    const char* cover_url = info.cover.c_str();
+    double length = info.length;
+    double position = info.position;
     bool has_title = char_count(title) > 0;
     bool has_artist = char_count(artist) > 0;
     bool has_album = char_count(album) > 0;
@@ -123,13 +130,13 @@ void discord_update(const char *title, const char *display_title, const char *ar
 
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Listening);
-    activity.SetName("foobar2000");
-    activity.SetDetails(validate(display_title, "Unknown title"));
+    activity.SetName(validate(info.name.c_str(), "foobar2000"));
+    activity.SetDetails(validate(info.details.c_str(), "Unknown title"));
     if (has_title && has_artist && track_url.size() <= 256)
     {
         activity.SetDetailsUrl(track_url);
     }
-    activity.SetState(validate(artist, "Unknown artist"));
+    activity.SetState(validate(info.state.c_str(), "Unknown artist"));
     if (has_artist && artist_url.size() <= 256)
     {
         activity.SetStateUrl(artist_url);
@@ -145,9 +152,9 @@ void discord_update(const char *title, const char *display_title, const char *ar
     {
         assets.SetLargeImage("placeholder");
     }
-    if (has_album)
-    {
-        assets.SetLargeText(validate(album, ""));
+    std::string large_text = validate(info.large_text.c_str(), "");
+    if (!large_text.empty()) {
+        assets.SetLargeText(large_text);
     }
     if (has_album && has_artist && album_url.size() <= 256)
     {

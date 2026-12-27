@@ -18,6 +18,7 @@ add_library(foo_discord_rpc SHARED
     src/discord.cpp
     src/cover.cpp
     src/image_hash.cpp
+    src/settings.cpp
 )
 
 target_link_options(foo_discord_rpc PRIVATE /INCLUDE:foobar2000_get_interface)

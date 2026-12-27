@@ -1,6 +1,17 @@
 #pragma once
+#include <string>
 
 void discord_start();
 void discord_stop();
-void discord_update(const char *title, const char *display_title, const char *artist, const char *album, double length, double position, const char *cover_url);
+
+struct PresenceInfo {
+    std::string title, artist, album;
+    std::string details, state, large_text;
+    std::string name;
+    double length = 0;
+    double position = 0;
+    std::string cover;
+};
+
+void discord_update(const PresenceInfo& info);
 void discord_clear();

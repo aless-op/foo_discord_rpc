@@ -4,6 +4,7 @@
 #include "discord_rpc.h"
 #include "cover.h"
 #include "image_hash.h"
+#include "settings.h"
 
 namespace
 {
@@ -30,11 +31,18 @@ namespace
 
     void send_presence(metadb_handle_ptr track, double position, const char *cover = "")
     {
-        pfc::string8 title = format_track(track, "$meta(title)");
-        pfc::string8 display_title = format_track(track, "$if2($meta(title),%filename%)");
-        pfc::string8 artist = format_track(track, "$meta(artist)");
-        pfc::string8 album = format_track(track, "$meta(album)");
-        discord_update(title.c_str(), display_title.c_str(), artist.c_str(), album.c_str(), track->get_length(), position, cover);
+        PresenceInfo info;
+        info.title = format_track(track, "$meta(title)").c_str();
+        info.artist = format_track(track, "$meta(artist)").c_str();
+        info.album = format_track(track, "$meta(album)").c_str();
+        info.details = format_track(track, settings_details_pattern().c_str()).c_str();
+        info.state = format_track(track, settings_state_pattern().c_str()).c_str();
+        info.large_text = format_track(track, settings_large_text_pattern().c_str()).c_str();
+        info.name = format_track(track, settings_name_pattern().c_str()).c_str();
+        info.length = track->get_length();
+        info.position = position;
+        info.cover = cover;
+        discord_update(info);
     }
 
     void show_track(metadb_handle_ptr track, double position)
