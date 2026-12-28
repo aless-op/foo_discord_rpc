@@ -141,7 +141,10 @@ void discord_update(const PresenceInfo& info)
     {
         activity.SetStateUrl(artist_url);
     }
-    activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::State);
+    auto status_type = discordpp::StatusDisplayTypes::State;
+    if (info.status_display == 0) status_type = discordpp::StatusDisplayTypes::Name;
+    else if (info.status_display == 1) status_type = discordpp::StatusDisplayTypes::Details;
+    activity.SetStatusDisplayType(status_type);
 
     discordpp::ActivityAssets assets;
     if (cover_url[0] != '\0' && std::strlen(cover_url) <= 256)

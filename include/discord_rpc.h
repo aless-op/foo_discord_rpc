@@ -8,6 +8,7 @@ struct PresenceInfo {
     std::string title, artist, album;
     std::string details, state, large_text;
     std::string name;
+    int status_display = 2;
     double length = 0;
     double position = 0;
     std::string cover;

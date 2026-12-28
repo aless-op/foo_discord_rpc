@@ -11,10 +11,6 @@ namespace
         void on_init() override
         {
             discord_start();
-            FB2K_console_print("Details pattern: ", settings_details_pattern().c_str());
-            settings_set_state_pattern("$meta(artist)");
-            settings_set_large_text_pattern("$meta(album)");
-            settings_set_name_pattern("foobar2000");
         }
         void on_quit() override
         {

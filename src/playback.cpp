@@ -39,6 +39,7 @@ namespace
         info.state = format_track(track, settings_state_pattern().c_str()).c_str();
         info.large_text = format_track(track, settings_large_text_pattern().c_str()).c_str();
         info.name = format_track(track, settings_name_pattern().c_str()).c_str();
+        info.status_display = settings_status_display();
         info.length = track->get_length();
         info.position = position;
         info.cover = cover;
