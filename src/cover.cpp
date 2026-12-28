@@ -195,6 +195,19 @@ namespace
         FB2K_console_print("MusicBrainz cover distance: ", std::to_string(d).c_str());
         return d <= hash_match_threshold;
     }
+
+    enum class Try { Match, Miss, Failed };
+
+    Try try_cover(const std::string& url, bool has_embedded, uint64_t embedded, abort_callback& abort, uint64_t generation) {
+        try {
+            return cover_matches(url, has_embedded, embedded, abort, generation) ? Try::Match : Try::Miss;
+        } catch (const std::exception& e) {
+            if (abort.is_aborting() || is_stale(generation)) return Try::Failed;
+            if (std::string(e.what()).find("404") != std::string::npos) return Try::Miss;
+            FB2K_console_print("Cover request failed: ", e.what());
+            return Try::Failed;
+        }
+    }
 }
 
 void cover_shutdown()
@@ -243,7 +256,7 @@ std::string fetch(const std::string &url, abort_callback &abort, int max_attempt
     }
 }
 
-std::string find_cover(const char *mbid, const char *group_mbid, const char *artist, const char *album, bool &definitive, uint64_t generation, bool has_embedded, uint64_t embedded)
+std::string find_cover(const char *mbid, const char *group_mbid, const char *artist, const char *album, bool &definitive, uint64_t generation, bool has_embedded, uint64_t embedded, const CoverOptions& options)
 {
     RunningGuard guard;
     abort_callback_impl &g_abort = abort_object();
@@ -251,56 +264,27 @@ std::string find_cover(const char *mbid, const char *group_mbid, const char *art
     { return g_abort.is_aborting() || is_stale(generation); };
     definitive = false;
     bool clean = true;
-    std::vector<std::string> candidates;
-    if (is_mbid(group_mbid))
-    {
-        candidates.push_back("https://coverartarchive.org/release-group/" + std::string(group_mbid) + "/front-500");
-    }
-    if (is_mbid(mbid))
-    {
-        candidates.push_back("https://coverartarchive.org/release/" + std::string(mbid) + "/front-500");
-    }
-    if (!candidates.empty())
-    {
-        for (const auto &candidate : candidates)
-        {
-            if (cancelled())
-            {
-                definitive = false;
-                return "";
-            }
-            try
-            {
-                if (cover_matches(candidate, has_embedded, embedded, g_abort, generation))
-                {
-                    definitive = true;
-                    return candidate;
-                }
-            }
-            catch (const std::exception &e)
-            {
-                if (cancelled())
-                {
-                    definitive = false;
-                    return "";
-                }
-                std::string message = e.what();
-                if (message.find("404") == std::string::npos)
-                {
-                    FB2K_console_print("Release-group has no cover: ", e.what());
-                    definitive = false;
-                    return "";
-                }
-            }
+    if (options.use_musicbrainz) {
+        std::vector<std::string> candidates;
+        if (is_mbid(group_mbid)) {
+            candidates.push_back("https://coverartarchive.org/release-group/" + std::string(group_mbid) + "/front-500");
         }
-        if (!has_embedded)
-        {
-            definitive = true;
-            return "";
+        if (is_mbid(mbid)) {
+            candidates.push_back("https://coverartarchive.org/release/" + std::string(mbid) + "/front-500");
+        }
+        if (options.prefer_release) std::reverse(candidates.begin(), candidates.end());
+        if (!candidates.empty()) {
+            for (const auto& candidate : candidates) {
+                if (cancelled()) { definitive = false; return ""; }
+                Try r = try_cover(candidate, has_embedded, embedded, g_abort, generation);
+                if (r == Try::Match) { definitive = true; return candidate; }
+                if (r == Try::Failed) { definitive = false; return ""; }
+            }
+            if (!has_embedded) { definitive = true; return ""; }
         }
     }
     bool itunes_failed = false;
-    if (!cancelled() && artist[0] != '\0' && album[0] != '\0')
+    if (options.use_itunes && !cancelled() && artist[0] != '\0' && album[0] != '\0')
     {
         try
         {
@@ -321,6 +305,10 @@ std::string find_cover(const char *mbid, const char *group_mbid, const char *art
             FB2K_console_print("iTunes lookup failed: ", e.what());
             itunes_failed = true;
         }
+    }
+    if (!options.use_musicbrainz) {
+        definitive = !itunes_failed;
+        return "";
     }
     try
     {
@@ -361,71 +349,33 @@ std::string find_cover(const char *mbid, const char *group_mbid, const char *art
                 data = nlohmann::json::parse(fetch(url2, g_abort, 5, generation, "release search"));
             }
         }
-        for (const auto &item : data.at("releases"))
-        {
-            if (cancelled())
-            {
-                definitive = false;
-                return "";
-            }
+        for (const auto& item : data.at("releases")) {
+            if (cancelled()) { definitive = false; return ""; }
             std::string id = item.value("id", "");
-            std::string title = item.value("title", "");
-            std::string date = item.value("date", "");
-            if (item.contains("release-group"))
-            {
+            std::string group_url, release_url;
+            if (item.contains("release-group")) {
                 std::string group_id = item["release-group"].value("id", "");
-                if (!group_id.empty() && tried_groups.insert(group_id).second)
-                {
-                    try
-                    {
-                        std::string coverUrl = "https://coverartarchive.org/release-group/" + group_id + "/front-500";
-                        if (cover_matches(coverUrl, has_embedded, embedded, g_abort, generation))
-                        {
-                            definitive = true;
-                            return coverUrl;
-                        }
-                    }
-                    catch (const std::exception &e)
-                    {
-                        if (cancelled())
-                        {
-                            definitive = false;
-                            return "";
-                        }
-                        std::string message = e.what();
-                        if (message.find("404") == std::string::npos)
-                        {
-                            FB2K_console_print("Release-group cover request failed: ", e.what());
-                            clean = false;
-                            break;
-                        }
-                    }
+                if (!group_id.empty() && tried_groups.insert(group_id).second) {
+                    group_url = "https://coverartarchive.org/release-group/" + group_id + "/front-500";
                 }
             }
-            g_abort.sleep(1.0);
-            try
-            {
-                std::string coverUrl = "https://coverartarchive.org/release/" + id + "/front-500";
-                if (cover_matches(coverUrl, has_embedded, embedded, g_abort, generation))
-                {
-                    definitive = true;
-                    return coverUrl;
-                }
+            if (!id.empty()) {
+                release_url = "https://coverartarchive.org/release/" + id + "/front-500";
             }
-            catch (const std::exception &e)
-            {
-                if (cancelled())
-                {
-                    definitive = false;
-                    return "";
-                }
-                std::string message = e.what();
-                if (message.find("404") == std::string::npos)
-                {
-                    FB2K_console_print("Cover request failed on release ", title.c_str(), ": ", e.what());
-                    clean = false;
-                    break;
-                }
+            std::string urls[2] = { group_url, release_url };
+            if (options.prefer_release) std::swap(urls[0], urls[1]);
+            bool failed = false;
+            for (const auto& u : urls) {
+                if (u.empty()) continue;
+                Try r = try_cover(u, has_embedded, embedded, g_abort, generation);
+                if (r == Try::Match) { definitive = true; return u; }
+                if (r == Try::Failed) { failed = true; break; }
+                g_abort.sleep(1.0);
+            }
+            if (failed) {
+                if (cancelled()) { definitive = false; return ""; }
+                clean = false;
+                break;
             }
         }
     }

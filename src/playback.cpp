@@ -90,6 +90,11 @@ namespace
             pending.clear();
             current_generation = cover_new_generation();
         }
+        CoverOptions options;
+        options.use_itunes = settings_use_itunes();
+        options.use_musicbrainz = settings_use_musicbrainz();
+        options.prefer_release = settings_prefer_mb_release_cover();
+        options.compare_embedded = settings_compare_embedded();
         auto it = cover_cache.find(key);
         if (it != cover_cache.end())
         {
@@ -99,15 +104,16 @@ namespace
         else
         {
             send_presence(track, position);
+            if (!options.use_itunes && !options.use_musicbrainz) return;
             if (pending.count(key))
                 return;
             pending.insert(key);
-            fb2k::splitTask([track, mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation]
+            fb2k::splitTask([track, mbidCopy, groupCopy, artistCopy, albumCopy, key, generation = current_generation, options]
                             {
             uint64_t embedded = 0;
-            bool has_embedded = embedded_hash(track, embedded);
+            bool has_embedded = options.compare_embedded && embedded_hash(track, embedded);
             bool definitive = false;
-            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive, generation, has_embedded, embedded);
+            std::string cover = find_cover(mbidCopy.c_str(), groupCopy.c_str(), artistCopy.c_str(), albumCopy.c_str(), definitive, generation, has_embedded, embedded, options);
             fb2k::inMainThread([cover, key, definitive, generation] {
                 if (generation == current_generation) {
                     pending.erase(key);
