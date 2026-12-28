@@ -3,16 +3,16 @@
 
 namespace {
     constexpr GUID guid_details_pattern = { 0x0e058305, 0xb7ec, 0x4ef4, { 0xbc, 0x79, 0x93, 0x7f, 0xd9, 0x54, 0x78, 0x47 } };
-    cfg_string cfg_details_pattern(guid_details_pattern, "$if2($meta(title),%filename%)");
+    cfg_string cfg_details_pattern(guid_details_pattern, default_details_pattern);
 
     constexpr GUID guid_state_pattern = { 0x14442892, 0xa6a9, 0x4b5e, { 0xa1, 0x94, 0xdc, 0xf0, 0x56, 0x0e, 0xdb, 0xc1 } };
-    cfg_string cfg_state_pattern(guid_state_pattern, "$meta(artist)");
+    cfg_string cfg_state_pattern(guid_state_pattern, default_state_pattern);
 
     constexpr GUID guid_large_text_pattern = { 0x3ed8d096, 0xdfa5, 0x4b85, { 0xb2, 0x0e, 0x31, 0xaf, 0xbb, 0x27, 0x8a, 0x50 } };
-    cfg_string cfg_large_text_pattern(guid_large_text_pattern, "$meta(album)");
+    cfg_string cfg_large_text_pattern(guid_large_text_pattern, default_large_text_pattern);
 
     constexpr GUID guid_name_pattern = { 0x87fdca35, 0x4724, 0x4880, { 0x84, 0x48, 0xe8, 0x10, 0xae, 0x48, 0x9a, 0x4a } };
-    cfg_string cfg_name_pattern(guid_name_pattern, "foobar2000");
+    cfg_string cfg_name_pattern(guid_name_pattern, default_name_pattern);
 
     constexpr GUID guid_status_display = { 0x90e2468a, 0x8de3, 0x4e75, { 0x84, 0x2f, 0x0b, 0x01, 0x59, 0x77, 0x44, 0xef } };
     cfg_int cfg_status_display(guid_status_display, 2);

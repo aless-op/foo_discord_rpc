@@ -1,0 +1,6 @@
+#define IDD_DISCORD_PREFERENCES  101
+#define IDC_DETAILS_PATTERN      1001
+#define IDC_STATE_PATTERN        1002
+#define IDC_LARGE_TEXT_PATTERN   1003
+#define IDC_NAME_PATTERN         1004
+#define IDC_STATIC              -1

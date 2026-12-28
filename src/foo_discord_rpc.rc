@@ -1,0 +1,16 @@
+#include "resource.h"
+#include <windows.h>
+
+IDD_DISCORD_PREFERENCES DIALOGEX 0, 0, 260, 140
+STYLE DS_SETFONT | WS_CHILD
+FONT 8, "Microsoft Sans Serif", 400, 0, 0x0
+BEGIN
+    LTEXT "Details line pattern:", IDC_STATIC, 8,8,120,8
+    EDITTEXT IDC_DETAILS_PATTERN, 8,20,252,12, ES_AUTOHSCROLL
+    LTEXT       "State line pattern:", IDC_STATIC, 8,36,252,8
+    EDITTEXT    IDC_STATE_PATTERN, 8,48,252,12, ES_AUTOHSCROLL
+    LTEXT       "Large text pattern (third line and image hover text):", IDC_STATIC, 8,64,252,8
+    EDITTEXT    IDC_LARGE_TEXT_PATTERN, 8,76,252,12, ES_AUTOHSCROLL
+    LTEXT       "App name pattern:", IDC_STATIC, 8,92,252,8
+    EDITTEXT    IDC_NAME_PATTERN, 8,104,252,12, ES_AUTOHSCROLL
+END

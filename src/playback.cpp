@@ -4,6 +4,7 @@
 #include "discord_rpc.h"
 #include "cover.h"
 #include "image_hash.h"
+#include "presence.h"
 #include "settings.h"
 
 namespace
@@ -49,7 +50,7 @@ namespace
 
     void show_track(metadb_handle_ptr track, double position)
     {
-        pfc::string8 artist = format_track(track, "$meta(artist)");
+        pfc::string8 artist = format_track(track, "$if2($meta(album artist),$meta(artist))");
         pfc::string8 album = format_track(track, "$meta(album)");
         pfc::string8 mbid = format_track(track, "$meta(musicbrainz_albumid)");
         pfc::string8 group_mbid = format_track(track, "$meta(musicbrainz_releasegroupid)");
@@ -201,4 +202,12 @@ namespace
 
     FB2K_SERVICE_FACTORY(discord_playback);
 
+}
+
+void presence_refresh() {
+    auto pc = playback_control::get();
+    metadb_handle_ptr track;
+    if (pc->get_now_playing(track) && !pc->is_paused()) {
+        show_track(track, pc->playback_get_position());
+    }
 }

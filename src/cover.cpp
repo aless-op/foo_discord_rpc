@@ -129,7 +129,7 @@ namespace
         {
             if (store[0] != '\0' && !non_ascii)
                 continue;
-            std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=8" + store;
+            std::string url = "https://itunes.apple.com/search?term=" + url_encode(term.c_str()) + "&entity=album&limit=10" + store;
             auto data = nlohmann::json::parse(fetch(url, abort, 3, generation, "iTunes search"));
             int checked = 0;
             for (const auto &item : data.at("results"))
@@ -171,7 +171,7 @@ namespace
     {
         std::string query = "alias:\"" + artist + "\" OR artist:\"" + artist + "\"";
         std::string url = "https://musicbrainz.org/ws/2/artist/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
-        std::string body = fetch(url, abort, 5, generation, "artist lookup");
+        std::string body = fetch(url, abort, 8, generation, "artist lookup");
         auto data = nlohmann::json::parse(body);
         for (const auto &item : data.at("artists"))
         {
@@ -249,7 +249,7 @@ std::string fetch(const std::string &url, abort_callback &abort, int max_attempt
             {
                 throw;
             }
-            int wait = static_cast<int>((std::min)(2.0 * attempt, 10.0));
+            int wait = static_cast<int>((std::min)(1.0 + attempt, 6.0));
             FB2K_console_print(label, ": attempt ", std::to_string(attempt).c_str(), "/", std::to_string(max_attempts).c_str(), " failed (", e.what(), "), retrying in ", std::to_string(wait).c_str(), "s");
             abort.sleep(wait);
         }
@@ -330,7 +330,7 @@ std::string find_cover(const char *mbid, const char *group_mbid, const char *art
         }
 
         std::string url = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query.c_str()) + "&fmt=json&limit=5";
-        std::string body = fetch(url, g_abort, 5, generation, "release search");
+        std::string body = fetch(url, g_abort, 8, generation, "release search");
         std::set<std::string> tried_groups;
         auto data = nlohmann::json::parse(body);
         if (data.at("releases").empty() && known_id.empty())
@@ -346,7 +346,7 @@ std::string find_cover(const char *mbid, const char *group_mbid, const char *art
                 g_abort.sleep(1.0);
                 std::string query2 = "release:\"" + std::string(album) + "\" AND arid:" + artist_id;
                 std::string url2 = "https://musicbrainz.org/ws/2/release/?query=" + url_encode(query2.c_str()) + "&fmt=json&limit=5";
-                data = nlohmann::json::parse(fetch(url2, g_abort, 5, generation, "release search"));
+                data = nlohmann::json::parse(fetch(url2, g_abort, 8, generation, "release search"));
             }
         }
         for (const auto& item : data.at("releases")) {
