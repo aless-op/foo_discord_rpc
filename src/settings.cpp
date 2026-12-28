@@ -28,6 +28,9 @@ namespace {
 
     constexpr GUID guid_compare_embedded = { 0x79c75469, 0xf4ec, 0x456c, { 0xa3, 0x97, 0xe4, 0x93, 0xe7, 0x5d, 0x8c, 0x54 } };
     cfg_bool cfg_compare_embedded(guid_compare_embedded, true);
+
+    constexpr GUID guid_show_links = { 0xddbbcd9f, 0xb092, 0x475a, { 0x82, 0xce, 0xa5, 0xbf, 0x5c, 0x5b, 0x08, 0xf9 } };
+    cfg_bool cfg_show_links(guid_show_links, true);
 }
 
 pfc::string8 settings_details_pattern() {
@@ -99,4 +102,12 @@ bool settings_compare_embedded() {
 
 void settings_set_compare_embedded(bool value) {
     cfg_compare_embedded.set(value);
+}
+
+bool settings_show_links() {
+    return cfg_show_links.get();
+}
+
+void settings_set_show_links(bool value) {
+    cfg_show_links.set(value);
 }

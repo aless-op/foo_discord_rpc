@@ -43,6 +43,7 @@ namespace
         info.length = track->get_length();
         info.position = position;
         info.cover = cover;
+        info.links = settings_show_links();
         discord_update(info);
     }
 

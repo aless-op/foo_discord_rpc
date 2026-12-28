@@ -27,3 +27,6 @@ void settings_set_prefer_mb_release_cover(bool value);
 
 bool settings_compare_embedded();
 void settings_set_compare_embedded(bool value);
+
+bool settings_show_links();
+void settings_set_show_links(bool value);

@@ -132,12 +132,12 @@ void discord_update(const PresenceInfo& info)
     activity.SetType(discordpp::ActivityTypes::Listening);
     activity.SetName(validate(info.name.c_str(), "foobar2000"));
     activity.SetDetails(validate(info.details.c_str(), "Unknown title"));
-    if (has_title && has_artist && track_url.size() <= 256)
+    if (info.links && has_title && has_artist && track_url.size() <= 256)
     {
         activity.SetDetailsUrl(track_url);
     }
     activity.SetState(validate(info.state.c_str(), "Unknown artist"));
-    if (has_artist && artist_url.size() <= 256)
+    if (info.links && has_artist && artist_url.size() <= 256)
     {
         activity.SetStateUrl(artist_url);
     }
@@ -159,7 +159,7 @@ void discord_update(const PresenceInfo& info)
     if (!large_text.empty()) {
         assets.SetLargeText(large_text);
     }
-    if (has_album && has_artist && album_url.size() <= 256)
+    if (info.links && has_album && has_artist && album_url.size() <= 256)
     {
         assets.SetLargeUrl(album_url);
     }
