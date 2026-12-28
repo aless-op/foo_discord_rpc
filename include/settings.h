@@ -15,3 +15,15 @@ void settings_set_name_pattern(const char* pattern);
 
 int settings_status_display();
 void settings_set_status_display(int value);
+
+bool settings_use_itunes();
+void settings_set_use_itunes(bool value);
+
+bool settings_use_musicbrainz();
+void settings_set_use_musicbrainz(bool value);
+
+int settings_tagged_preference();
+void settings_set_tagged_preference(int value);
+
+bool settings_compare_embedded();
+void settings_set_compare_embedded(bool value);
