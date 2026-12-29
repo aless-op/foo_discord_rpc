@@ -45,6 +45,9 @@ namespace
         info.position = position;
         info.cover = cover;
         info.links = settings_show_links();
+        info.link_details = settings_link_details();
+        info.link_state = settings_link_state();
+        info.link_large_text = settings_link_large_text();
         discord_update(info);
     }
 

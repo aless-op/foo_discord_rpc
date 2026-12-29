@@ -126,20 +126,29 @@ void discord_update(const PresenceInfo& info)
     std::string track_url = artist_url + "/_/" + url_encode(title);
     std::string album_url = artist_url + "/" + url_encode(album);
 
+    auto link_for = [&](int kind) -> std::string {
+        if (!info.links || !has_artist) return "";
+        std::string url;
+        if (kind == 1 && has_title) url = track_url;
+        else if (kind == 2) url = artist_url;
+        else if (kind == 3 && has_album) url = album_url;
+        return url.size() <= 256 ? url : "";
+    };
+
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Listening);
     activity.SetName(validate(info.name.c_str(), "foobar2000"));
     activity.SetDetails(validate(info.details.c_str(), "Unknown title"));
-    if (info.links && has_title && has_artist && track_url.size() <= 256)
-    {
-        activity.SetDetailsUrl(track_url);
+    std::string details_link = link_for(info.link_details);
+    if (!details_link.empty()) {
+        activity.SetDetailsUrl(details_link);
     }
     activity.SetState(validate(info.state.c_str(), "Unknown artist"));
-    if (info.links && has_artist && artist_url.size() <= 256)
-    {
-        activity.SetStateUrl(artist_url);
+    std::string state_link = link_for(info.link_state);
+    if (!state_link.empty()) {
+        activity.SetStateUrl(state_link);
     }
     auto status_type = discordpp::StatusDisplayTypes::State;
     if (info.status_display == 0) status_type = discordpp::StatusDisplayTypes::Name;
@@ -159,9 +168,9 @@ void discord_update(const PresenceInfo& info)
     if (!large_text.empty()) {
         assets.SetLargeText(large_text);
     }
-    if (info.links && has_album && has_artist && album_url.size() <= 256)
-    {
-        assets.SetLargeUrl(album_url);
+    std::string large_text_link = link_for(info.link_large_text);
+    if (!large_text_link.empty()) {
+        assets.SetLargeUrl(large_text_link);
     }
     activity.SetAssets(assets);
 

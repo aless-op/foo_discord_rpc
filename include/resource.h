@@ -3,4 +3,13 @@
 #define IDC_STATE_PATTERN        1002
 #define IDC_LARGE_TEXT_PATTERN   1003
 #define IDC_NAME_PATTERN         1004
+#define IDC_USE_ITUNES           1005
+#define IDC_USE_MUSICBRAINZ      1006
+#define IDC_PREFER_RELEASE       1007
+#define IDC_COMPARE_EMBEDDED     1008
+#define IDC_SHOW_LINKS           1009
+#define IDC_STATUS_DISPLAY       1010
+#define IDC_LINK_DETAILS         1011
+#define IDC_LINK_STATE           1012
+#define IDC_LINK_LARGE_TEXT      1013
 #define IDC_STATIC              -1

@@ -13,6 +13,9 @@ struct PresenceInfo {
     double position = 0;
     std::string cover;
     bool links = true;
+    int link_details = 1;
+    int link_state = 2;
+    int link_large_text = 3;
 };
 
 void discord_update(const PresenceInfo& info);

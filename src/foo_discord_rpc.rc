@@ -1,16 +1,34 @@
 #include "resource.h"
 #include <windows.h>
 
-IDD_DISCORD_PREFERENCES DIALOGEX 0, 0, 260, 140
+IDD_DISCORD_PREFERENCES DIALOGEX 0, 0, 288, 288
 STYLE DS_SETFONT | WS_CHILD
 FONT 8, "Microsoft Sans Serif", 400, 0, 0x0
 BEGIN
-    LTEXT "Details line pattern:", IDC_STATIC, 8,8,120,8
-    EDITTEXT IDC_DETAILS_PATTERN, 8,20,252,12, ES_AUTOHSCROLL
-    LTEXT       "State line pattern:", IDC_STATIC, 8,36,252,8
-    EDITTEXT    IDC_STATE_PATTERN, 8,48,252,12, ES_AUTOHSCROLL
-    LTEXT       "Large text pattern (third line and image hover text):", IDC_STATIC, 8,64,252,8
-    EDITTEXT    IDC_LARGE_TEXT_PATTERN, 8,76,252,12, ES_AUTOHSCROLL
-    LTEXT       "App name pattern:", IDC_STATIC, 8,92,252,8
-    EDITTEXT    IDC_NAME_PATTERN, 8,104,252,12, ES_AUTOHSCROLL
+    GROUPBOX    "Text fields", IDC_STATIC, 4,4,280,126
+    LTEXT       "Top line (details):", IDC_STATIC, 10,16,264,8
+    EDITTEXT    IDC_DETAILS_PATTERN, 10,25,264,12, ES_AUTOHSCROLL
+    LTEXT       "Middle line (state):", IDC_STATIC, 10,40,264,8
+    EDITTEXT    IDC_STATE_PATTERN, 10,49,264,12, ES_AUTOHSCROLL
+    LTEXT       "Bottom line (large text, also image hover text):", IDC_STATIC, 10,64,264,8
+    EDITTEXT    IDC_LARGE_TEXT_PATTERN, 10,73,264,12, ES_AUTOHSCROLL
+    LTEXT       "Activity name (""Listening to ..."" header):", IDC_STATIC, 10,88,264,8
+    EDITTEXT    IDC_NAME_PATTERN, 10,97,264,12, ES_AUTOHSCROLL
+    LTEXT       "Status text shows:", IDC_STATIC, 10,114,96,8
+    COMBOBOX    IDC_STATUS_DISPLAY, 108,112,166,50, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+    GROUPBOX    "Last.fm links", IDC_STATIC, 4,134,280,78
+    CONTROL     "Enable Last.fm links", IDC_SHOW_LINKS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10,146,264,10
+    LTEXT       "Top line links to:", IDC_STATIC, 10,163,96,8
+    COMBOBOX    IDC_LINK_DETAILS, 108,161,166,60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT       "Middle line links to:", IDC_STATIC, 10,179,96,8
+    COMBOBOX    IDC_LINK_STATE, 108,177,166,60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT       "Bottom line links to:", IDC_STATIC, 10,195,96,8
+    COMBOBOX    IDC_LINK_LARGE_TEXT, 108,193,166,60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+    GROUPBOX    "Covers", IDC_STATIC, 4,216,280,67
+    CONTROL     "Look up covers on iTunes", IDC_USE_ITUNES, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10,228,264,10
+    CONTROL     "Look up covers on MusicBrainz / Cover Art Archive", IDC_USE_MUSICBRAINZ, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10,241,264,10
+    CONTROL     "Prefer the exact release's cover over the album's (release group) cover", IDC_PREFER_RELEASE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10,254,264,10
+    CONTROL     "Verify fetched covers against the embedded cover (visual match)", IDC_COMPARE_EMBEDDED, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10,267,264,10
 END
